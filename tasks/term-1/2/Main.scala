@@ -36,23 +36,13 @@ object Main {
    * Exercise 2 Parentheses Balancing
    */
   def balance(chars: List[Char]): Boolean = {
-    val stack = Stack[Char]()
-
-    for (char <- chars) {
-      if (char == '(') {
-        stack.push(char)
-      }
-      else if (char == ')') {
-        if (stack.nonEmpty) {
-          stack.pop()
-        }
-        else {
-          return false
-        }
-      }
+    def loop(chars: List[Char], open: Int): Boolean = chars match {
+      case Nil => open == 0
+      case '(' :: rest => loop(rest, open + 1)
+      case ')' :: rest => if (open > 0) loop(rest, open - 1) else false
+      case _ :: rest   => loop(rest, open)
     }
-
-    stack.isEmpty
+    loop(chars, 0)
   }
 
   /**
@@ -82,56 +72,30 @@ object Main {
    * 1 0 0 0
    * 0 0 1 0
    */
-
   def nQueens(size: Int): Option[Array[Int]] = {
-    if (size <= 0) {
-      None
-    }
+    if (size <= 0) None
     else {
-      val board = Array.fill(size, size)(0)
-
-      def isSafe(row: Int, col: Int): Boolean = {
-        (0 until col).forall { i =>
-          val rowSafe = board(row)(i) == 0
-          val upperDiagSafe =
-            if (row - (col - i) >= 0)
-              board(row - (col - i))(i) == 0
-            else true
-
-          val lowerDiagSafe =
-            if (row + (col - i) < board.length)
-              board(row + (col - i))(i) == 0
-            else true
-
-          rowSafe && upperDiagSafe && lowerDiagSafe
+      // Checks whether a queen can be placed in the given column
+      def isSafe(col: Int, queens: List[Int]): Boolean = {
+        val row = queens.length
+        queens.zipWithIndex.forall { case (qCol, qRow) =>
+          qCol != col && math.abs(qCol - col) != row - qRow
         }
       }
 
-      def backtrack(col: Int): Boolean = {
-        if (col >= size) return true
-
-        for (row <- 0 until size) {
-          if (isSafe(row, col)) {
-            board(row)(col) = 1
-
-            if (backtrack(col + 1)) return true
-
-            board(row)(col) = 0
-          }
+      // Recursively places queens row by row
+      def place(k: Int): List[List[Int]] = {
+        if (k == 0) List(Nil)
+        else {
+          for {
+            queens <- place(k - 1)
+            col    <- 0 until size
+            if isSafe(col, queens)
+          } yield col :: queens
         }
-        false
       }
 
-      if (!backtrack(0)) {
-        None
-      }
-      else {
-        val result = (0 until size)
-          .map(row => board(row).indexOf(1))
-          .toArray
-
-        Some(result)
-      }
+      place(size).headOption.map(_.reverse.toArray)
     }
   }
 }
