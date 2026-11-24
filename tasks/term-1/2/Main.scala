@@ -1,6 +1,5 @@
 package recfun
 import common._
-import scala.collection.mutable.Stack
 import scala.io.StdIn.readLine
 
 object Main {
