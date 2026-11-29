@@ -3,12 +3,274 @@
  */
 package org.example;
 
+import edu.stanford.nlp.ling.CoreAnnotations;
+import edu.stanford.nlp.pipeline.Annotation;
+import edu.stanford.nlp.pipeline.StanfordCoreNLP;
+import edu.stanford.nlp.sentiment.SentimentCoreAnnotations;
+import edu.stanford.nlp.trees.Tree;
+import edu.stanford.nlp.util.CoreMap;
+import edu.stanford.nlp.neural.rnn.RNNCoreAnnotations;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVRecord;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Properties;
+
+
 public class App {
-    public String getGreeting() {
-        return "Hello World!";
+    // public String getGreeting() {
+    //     return "Hello World!";
+    // }
+
+        private final StanfordCoreNLP pipeline;
+
+    public App() {
+        Properties properties = new Properties();
+        properties.setProperty(
+                "annotators",
+                "tokenize,ssplit,parse,sentiment"
+        );
+
+        pipeline = new StanfordCoreNLP(properties);
+    }
+        private String cleanText(String text) {
+
+        if (text == null) {
+            return "";
+        }
+
+        return text
+                .replaceAll("(?i)<br\\s*/?>", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
     }
 
-    public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+        private String classify(String review) {
+
+        String text = cleanText(review);
+
+        if (text.isEmpty()) {
+            return "neutral";
+        }
+
+        Annotation annotation = new Annotation(text);
+        pipeline.annotate(annotation);
+
+        List<CoreMap> sentences =
+                annotation.get(
+                        CoreAnnotations.SentencesAnnotation.class
+                );
+
+        if (sentences == null || sentences.isEmpty()) {
+            return "neutral";
+        }
+
+        List<Integer> scores = new ArrayList<>();
+
+        for (CoreMap sentence : sentences) {
+
+            Tree tree =
+                    sentence.get(
+                            SentimentCoreAnnotations
+                                    .SentimentAnnotatedTree.class
+                    );
+
+            if (tree != null) {
+                int score =
+                        RNNCoreAnnotations.getPredictedClass(tree);
+
+                scores.add(score);
+            }
+        }
+
+        if (scores.isEmpty()) {
+            return "neutral";
+        }
+
+        double average = 0.0;
+
+        for (int score : scores) {
+            average += score;
+        }
+
+        average /= scores.size();
+
+        if (average < 1.5) {
+            return "negative";
+        }
+
+        if (average > 2.5) {
+            return "positive";
+        }
+
+        return "neutral";
     }
+
+
+        private void processFile(Path file, int limit)
+            throws IOException {
+
+        CSVFormat format = CSVFormat.DEFAULT.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .setIgnoreEmptyLines(true)
+                .build();
+
+        int processed = 0;
+        int positive = 0;
+        int negative = 0;
+        int neutral = 0;
+        int correct = 0;
+        int labeled = 0;
+
+        try (Reader reader = Files.newBufferedReader(file)) {
+
+            Iterable<CSVRecord> records = format.parse(reader);
+
+            for (CSVRecord record : records) {
+
+                if (processed >= limit) {
+                    break;
+                }
+
+                if (!record.isMapped("review")) {
+                    throw new IllegalArgumentException(
+                            "CSV file must contain a 'review' column."
+                    );
+                }
+
+                String review = record.get("review");
+
+                if (review == null || review.isBlank()) {
+                    continue;
+                }
+
+                String predicted = classify(review);
+
+                processed++;
+
+                switch (predicted) {
+                    case "positive" -> positive++;
+                    case "negative" -> negative++;
+                    default -> neutral++;
+                }
+
+                String expected = null;
+
+                if (record.isMapped("sentiment")) {
+                    expected = record.get("sentiment")
+                            .trim()
+                            .toLowerCase(Locale.ROOT);
+
+                    if (!expected.isEmpty()) {
+                        labeled++;
+
+                        if (predicted.equalsIgnoreCase(expected)) {
+                            correct++;
+                        }
+                    }
+                }
+
+                String preview = cleanText(review);
+
+                if (preview.length() > 100) {
+                    preview = preview.substring(0, 97) + "...";
+                }
+
+                System.out.println();
+                System.out.println("Review #" + processed);
+                System.out.println("Text      : " + preview);
+                System.out.println("Prediction: " + predicted);
+
+                if (expected != null && !expected.isEmpty()) {
+                    System.out.println("Expected  : " + expected);
+                }
+            }
+        }
+
+        System.out.println();
+        System.out.println("================================");
+        System.out.println("       SENTIMENT ANALYSIS");
+        System.out.println("================================");
+        System.out.println("Processed : " + processed);
+        System.out.println("Positive  : " + positive);
+        System.out.println("Negative  : " + negative);
+        System.out.println("Neutral   : " + neutral);
+
+        if (labeled > 0) {
+            double accuracy =
+                    100.0 * correct / labeled;
+
+            System.out.printf(
+                    Locale.US,
+                    "Accuracy  : %.2f%%%n",
+                    accuracy
+            );
+        }
+
+        System.out.println("================================");
+    }
+
+
+    
+
+    public static void main(String[] args) {
+       // System.out.println(new App().getGreeting());
+
+
+       if (args.length == 0 || args.length > 2) {
+            System.out.println(
+                    "Usage: gradle run --args=\"<csv-file> [limit]\""
+            );
+            return;
+        }
+
+        Path csvFile = Path.of(args[0]);
+
+        int limit = Integer.MAX_VALUE;
+
+        if (args.length == 2) {
+            try {
+                limit = Integer.parseInt(args[1]);
+
+                if (limit <= 0) {
+                    throw new NumberFormatException();
+                }
+
+            } catch (NumberFormatException e) {
+                System.err.println(
+                        "Limit must be a positive integer."
+                );
+                return;
+            }
+        }
+
+        if (!Files.exists(csvFile)) {
+            System.err.println(
+                    "CSV file not found: " + csvFile
+            );
+            return;
+        }
+
+        System.out.println(
+                "Starting sentiment analysis..."
+        );
+
+        App app = new App();
+
+        try {
+            app.processFile(csvFile, limit);
+        } catch (IOException e) {
+            System.err.println(
+                    "Error reading CSV: " + e.getMessage()
+            );
+        }
+    }
+    
 }
