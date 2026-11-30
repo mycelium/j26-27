@@ -3,12 +3,199 @@
  */
 package org.example;
 
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.util.*;
+import javax.imageio.ImageIO;
+
 public class App {
-    public String getGreeting() {
-        return "Hello World!";
+
+    static class Point {
+        double x;
+        double y;
+        String label;   
+
+        Point(double x, double y, String label) {
+            this.x = x;
+            this.y = y;
+            this.label = label;
+        }
+
+        public static double getDistance(Point p1, Point p2) {
+            return Math.hypot(p1.x - p2.x, p1.y - p2.y);
+        }
     }
 
-    public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+
+    static List<Point> findNeighbors(List<Point> points, Point target, int k) {
+        if (k < 1 || k > points.size()) {
+            throw new IllegalArgumentException("k must be between 1 and " + points.size());
+        }
+        List<Point> sorted = new ArrayList<>(points);
+        sorted.sort(Comparator.comparingDouble((Point p) -> Point.getDistance(p, target)));
+        return sorted.subList(0, k);
+    }
+
+   
+    static String knnClassify(List<Point> points, Point target, int k) {
+        Map<String, Integer> countMap = new LinkedHashMap<>();   // keeps nearest-first insertion order
+        for (Point p : findNeighbors(points, target, k)) {
+            countMap.put(p.label, countMap.getOrDefault(p.label, 0) + 1);
+        }
+
+        String resultLabel = null;
+        int maxCount = 0;
+        for (Map.Entry<String, Integer> entry : countMap.entrySet()) {
+            if (entry.getValue() > maxCount) {
+                maxCount = entry.getValue();
+                resultLabel = entry.getKey();
+            }
+        }
+        return resultLabel;
+    }
+
+
+
+    static List<Point> trainingData() {
+        return List.of(
+            new Point(1.0, 1.2, "A"), new Point(1.5, 2.1, "A"), new Point(2.0, 1.0, "A"),
+            new Point(2.3, 2.5, "A"), new Point(1.2, 3.0, "A"), new Point(3.0, 1.8, "A"),
+            new Point(2.8, 3.1, "A"),
+            new Point(7.0, 2.0, "B"), new Point(7.8, 1.1, "B"), new Point(8.2, 2.7, "B"),
+            new Point(6.5, 3.0, "B"), new Point(9.0, 1.8, "B"), new Point(7.4, 3.6, "B"),
+            new Point(6.1, 1.4, "B"),
+            new Point(4.0, 7.0, "C"), new Point(4.8, 8.1, "C"), new Point(5.5, 6.8, "C"),
+            new Point(3.5, 8.0, "C"), new Point(5.0, 6.0, "C"), new Point(6.0, 7.9, "C"),
+            new Point(4.4, 5.4, "C")
+        );
+    }
+
+
+    static final int SIZE = 800;     // image width and height
+    static final int MARGIN = 60;    // padding around the plot
+
+    static void drawPlot(List<Point> points, Point target, List<Point> neighbors,
+                         File file) throws IOException {
+        // Same range for both axes, so distances are not distorted
+        List<Point> all = new ArrayList<>(points);
+        all.add(target);
+        double min = Double.MAX_VALUE;
+        double max = -Double.MAX_VALUE;
+        for (Point p : all) {
+            min = Math.min(min, Math.min(p.x, p.y));
+            max = Math.max(max, Math.max(p.x, p.y));
+        }
+        min -= 1;
+        max += 1;
+        double scale = (SIZE - 2 * MARGIN) / (max - min);
+
+        BufferedImage image = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, SIZE, SIZE);
+
+        // Grid and tick labels
+        for (int i = 0; i <= 10; i++) {
+            double value = min + (max - min) * i / 10;
+            int offset = (int) Math.round((value - min) * scale);
+            int px = MARGIN + offset;
+            int py = SIZE - MARGIN - offset;
+            g.setColor(Color.LIGHT_GRAY);
+            g.drawLine(px, MARGIN, px, SIZE - MARGIN);
+            g.drawLine(MARGIN, py, SIZE - MARGIN, py);
+            g.setColor(Color.BLACK);
+            g.drawString(String.format("%.1f", value), px - 10, SIZE - MARGIN + 20);
+            g.drawString(String.format("%.1f", value), MARGIN - 40, py + 5);
+        }
+        g.drawRect(MARGIN, MARGIN, SIZE - 2 * MARGIN, SIZE - 2 * MARGIN);
+
+        // Lines from the new point to its neighbors
+        int tx = MARGIN + (int) Math.round((target.x - min) * scale);
+        int ty = SIZE - MARGIN - (int) Math.round((target.y - min) * scale);
+        g.setColor(Color.GRAY);
+        for (Point p : neighbors) {
+            int px = MARGIN + (int) Math.round((p.x - min) * scale);
+            int py = SIZE - MARGIN - (int) Math.round((p.y - min) * scale);
+            g.drawLine(tx, ty, px, py);
+        }
+
+        // Training points; assign a color to each class
+        Color[] palette = {Color.BLUE, Color.RED, Color.GREEN, Color.ORANGE, Color.MAGENTA};
+        Map<String, Color> colors = new LinkedHashMap<>();
+        for (Point p : points) {
+            if (!colors.containsKey(p.label)) {
+                colors.put(p.label, palette[colors.size() % palette.length]);
+            }
+            int px = MARGIN + (int) Math.round((p.x - min) * scale);
+            int py = SIZE - MARGIN - (int) Math.round((p.y - min) * scale);
+            g.setColor(colors.get(p.label));
+            g.fillOval(px - 6, py - 6, 12, 12);
+        }
+
+        // New point: square in the predicted class color, black border
+        g.setColor(colors.get(target.label));
+        g.fillRect(tx - 8, ty - 8, 16, 16);
+        g.setColor(Color.BLACK);
+        g.setStroke(new BasicStroke(3));
+        g.drawRect(tx - 8, ty - 8, 16, 16);
+
+        // Legend 
+        int legendX = MARGIN;
+        for (Map.Entry<String, Color> entry : colors.entrySet()) {
+            g.setColor(entry.getValue());
+            g.fillOval(legendX, 24, 12, 12);
+            g.setColor(Color.BLACK);
+            g.drawString("Class " + entry.getKey(), legendX + 18, 35);
+            legendX += 90;
+        }
+        g.drawString("Square = new point (predicted: " + target.label + ")", legendX, 35);
+
+        g.dispose();
+        ImageIO.write(image, "png", file);
+    }
+
+
+    public static void main(String[] args) throws IOException {
+        Locale.setDefault(Locale.US);                      
+        System.setProperty("java.awt.headless", "true");    
+
+        Scanner scanner = new Scanner(System.in);
+        System.out.print("Enter the new point as x y (e.g. 4.5 3.5): ");
+        double[] input = new double[2];
+        for (int i = 0; i < 2; i++) {
+            if (!scanner.hasNextDouble()) {
+                System.out.println("Invalid input: two numbers are required");
+                return;
+            }
+            input[i] = scanner.nextDouble();
+            if (!Double.isFinite(input[i])) {
+                System.out.println("Invalid input: coordinates must be finite numbers");
+                return;
+            }
+        }
+
+        int k = 5;
+        List<Point> points = trainingData();
+        Point target = new Point(input[0], input[1], null);
+
+        target.label = knnClassify(points, target, k);
+        List<Point> neighbors = findNeighbors(points, target, k);
+
+        System.out.println(k + " nearest neighbors:");
+        for (Point p : neighbors) {
+            System.out.printf("  (%.2f, %.2f) %s  distance = %.3f%n",
+                    p.x, p.y, p.label, Point.getDistance(p, target));
+        }
+        System.out.println("Predicted class: " + target.label);
+
+        File file = new File("knn_plot.png");
+        drawPlot(points, target, neighbors, file);
+        System.out.println("Plot saved to: " + file.getAbsolutePath());
     }
 }
