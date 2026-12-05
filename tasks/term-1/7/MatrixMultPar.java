@@ -8,10 +8,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public class MatrixMultPar {
+    private static final int PREFERRED_THREADS = 7;
     private static volatile double[][] lastResult;
 
     public static double[][] multiplyParallel(double[][] firstMatrix, double[][] secondMatrix) {
-        return multiplyParallel(firstMatrix, secondMatrix, Runtime.getRuntime().availableProcessors());
+        int threads = Math.min(PREFERRED_THREADS, Runtime.getRuntime().availableProcessors());
+        return multiplyParallel(firstMatrix, secondMatrix, threads);
     }
 
     public static double[][] multiplyParallel(double[][] firstMatrix, double[][] secondMatrix, int threads) {
@@ -132,7 +134,7 @@ public class MatrixMultPar {
                     fastest = threads;
                 }
             }
-            System.out.println("Fastest parallel run: " + fastest + " thread(s)");
+            System.out.println("Best parallel median: " + fastest + " thread(s)");
         }
     }
 
