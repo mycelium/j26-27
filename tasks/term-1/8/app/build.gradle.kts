@@ -17,8 +17,31 @@ repositories {
 }
 
 dependencies {
-    // This dependency is used by the application.
-    implementation(libs.guava)
+    val dl4j = "1.0.0-M2.1"
+    val os = System.getProperty("os.name").lowercase()
+    val platform = when {
+        os.startsWith("mac") -> "macosx"
+        os.startsWith("win") -> "windows"
+        os.startsWith("linux") -> "linux"
+        else -> error("Unsupported OS for ND4J: $os")
+    }
+    val arch = when (System.getProperty("os.arch")) {
+        "aarch64", "arm64" -> "arm64"
+        "amd64", "x86_64" -> "x86_64"
+        else -> error("Unsupported CPU for ND4J")
+    }
+
+    require(platform != "windows" || arch == "x86_64") { "ND4J requires an x86-64 JDK on Windows" }
+
+    implementation("org.deeplearning4j:deeplearning4j-nn:$dl4j")
+    implementation("org.deeplearning4j:deeplearning4j-datasets:$dl4j") {
+        exclude(group = "org.datavec", module = "datavec-data-image")
+    }
+    runtimeOnly("org.nd4j:nd4j-native:$dl4j")
+    runtimeOnly("org.nd4j:nd4j-native:$dl4j:$platform-$arch")
+    runtimeOnly("org.bytedeco:openblas:0.3.19-1.5.7")
+    runtimeOnly("org.bytedeco:openblas:0.3.19-1.5.7:$platform-$arch")
+    runtimeOnly("org.slf4j:slf4j-simple:1.7.36")
 }
 
 testing {
@@ -32,6 +55,12 @@ testing {
 }
 
 application {
-    // Define the main class for the application.
     mainClass = "org.example.App"
+    applicationDefaultJvmArgs = listOf("-Xmx2g", "--enable-native-access=ALL-UNNAMED", "-Djava.awt.headless=true")
+}
+
+tasks.named<JavaExec>("run") {
+    workingDir = rootProject.projectDir
+    environment("OMP_NUM_THREADS", "4")
+    environment("OPENBLAS_NUM_THREADS", "1")
 }
