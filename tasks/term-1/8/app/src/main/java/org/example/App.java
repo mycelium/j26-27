@@ -3,12 +3,95 @@
  */
 package org.example;
 
+import org.deeplearning4j.datasets.iterator.impl.MnistDataSetIterator;
+import org.deeplearning4j.nn.conf.NeuralNetConfiguration;
+import org.deeplearning4j.nn.conf.inputs.InputType;
+import org.deeplearning4j.nn.conf.layers.ConvolutionLayer;
+import org.deeplearning4j.nn.conf.layers.DenseLayer;
+import org.deeplearning4j.nn.conf.layers.OutputLayer;
+import org.deeplearning4j.nn.conf.layers.SubsamplingLayer;
+import org.deeplearning4j.nn.multilayer.MultiLayerNetwork;
+import org.deeplearning4j.nn.weights.WeightInit;
+import org.nd4j.linalg.activations.Activation;
+import org.nd4j.linalg.learning.config.Adam;
+import org.nd4j.linalg.lossfunctions.LossFunctions;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+
 public class App {
-    public String getGreeting() {
-        return "Hello World!";
+    static final int SIDE = 28;
+    private static final int SEED = 42;
+    private static final int BATCH_SIZE = 128;
+    private static final Path MODEL = Path.of("build", "mnist-model.zip");
+
+    public static void main(String[] args) throws IOException {
+        if (args.length > 0 && args[0].equals("train") && args.length <= 2) {
+            int epochs = args.length == 2 ? Integer.parseInt(args[1]) : 3;
+            if (epochs < 1) {
+                throw new IllegalArgumentException("Epochs must be at least 1.");
+            }
+            train(epochs);
+        } else {
+            System.err.println("Usage: App train [epochs]");
+            System.exit(1);
+        }
     }
 
-    public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+    private static MultiLayerNetwork newModel() {
+        var config = new NeuralNetConfiguration.Builder()
+                .seed(SEED)
+                .weightInit(WeightInit.XAVIER)
+                .updater(new Adam(0.001))
+                .list()
+                .layer(new ConvolutionLayer.Builder(5, 5)
+                        .stride(2, 2).nOut(12).activation(Activation.RELU).build())
+                .layer(new SubsamplingLayer.Builder(SubsamplingLayer.PoolingType.MAX)
+                        .kernelSize(2, 2).stride(2, 2).build())
+                .layer(new ConvolutionLayer.Builder(3, 3)
+                        .nOut(16).activation(Activation.RELU).build())
+                .layer(new DenseLayer.Builder().nOut(48).activation(Activation.RELU).build())
+                .layer(new OutputLayer.Builder(LossFunctions.LossFunction.MCXENT)
+                        .nOut(10).activation(Activation.SOFTMAX).build())
+                .setInputType(InputType.convolutionalFlat(SIDE, SIDE, 1))
+                .build();
+
+        var model = new MultiLayerNetwork(config);
+        model.init();
+        return model;
+    }
+
+    private static void train(int epochs) throws IOException {
+        var model = newModel();
+        var training = new MnistDataSetIterator(BATCH_SIZE, true, SEED);
+        long start = System.nanoTime();
+        try {
+            for (int epoch = 1; epoch <= epochs; epoch++) {
+                model.fit(training);
+                System.out.printf("Epoch %d/%d done%n", epoch, epochs);
+                training.reset();
+            }
+        } finally {
+            training.close();
+        }
+        System.out.printf(Locale.ROOT, "Training time: %.1f s%n", (System.nanoTime() - start) / 1e9);
+
+        // the test set is separate from the images used for training
+        var test = new MnistDataSetIterator(BATCH_SIZE, false, SEED);
+        try {
+            var evaluation = model.evaluate(test);
+            int total = evaluation.getNumRowCounter();
+            int correct = (int) Math.round(evaluation.accuracy() * total);
+            System.out.printf(Locale.ROOT, "Test accuracy: %d/%d (%.2f%%)%n",
+                    correct, total, 100 * evaluation.accuracy());
+        } finally {
+            test.close();
+        }
+
+        Files.createDirectories(MODEL.getParent());
+        model.save(MODEL.toFile(), false);
+        System.out.println("Saved model to " + MODEL);
     }
 }

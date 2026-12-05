@@ -44,16 +44,6 @@ dependencies {
     runtimeOnly("org.slf4j:slf4j-simple:1.7.36")
 }
 
-testing {
-    suites {
-        // Configure the built-in test suite
-        val test by getting(JvmTestSuite::class) {
-            // Use JUnit Jupiter test framework
-            useJUnitJupiter("5.12.1")
-        }
-    }
-}
-
 application {
     mainClass = "org.example.App"
     applicationDefaultJvmArgs = listOf("-Xmx2g", "--enable-native-access=ALL-UNNAMED", "-Djava.awt.headless=true")
