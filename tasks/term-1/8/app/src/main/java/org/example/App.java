@@ -3,12 +3,110 @@
  */
 package org.example;
 
+import org.deeplearning4j.datasets.iterator.impl.MnistDataSetIterator;
+import org.deeplearning4j.nn.conf.MultiLayerConfiguration;
+import org.deeplearning4j.nn.conf.NeuralNetConfiguration;
+import org.deeplearning4j.nn.conf.inputs.InputType;
+import org.deeplearning4j.nn.conf.layers.ConvolutionLayer;
+import org.deeplearning4j.nn.conf.layers.DenseLayer;
+import org.deeplearning4j.nn.conf.layers.OutputLayer;
+import org.deeplearning4j.nn.conf.layers.SubsamplingLayer;
+import org.deeplearning4j.nn.multilayer.MultiLayerNetwork;
+import org.deeplearning4j.nn.weights.WeightInit;
+import org.deeplearning4j.optimize.listeners.ScoreIterationListener;
+import org.nd4j.evaluation.classification.Evaluation;
+import org.nd4j.linalg.activations.Activation;
+import org.nd4j.linalg.api.ndarray.INDArray;
+import org.nd4j.linalg.dataset.api.iterator.DataSetIterator;
+import org.nd4j.linalg.learning.config.Adam;
+import org.nd4j.linalg.lossfunctions.LossFunctions;
+
 public class App {
-    public String getGreeting() {
+    public String getGreeting()
+    {
         return "Hello World!";
     }
 
-    public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+    public static void main(String[] args) throws Exception {
+        int seed = 123;
+        int batchSize = 64;
+        int epochs = 3;
+        int numClasses = 10;
+
+        System.out.println("Загружаем MNIST...");
+
+        DataSetIterator trainIter = new MnistDataSetIterator(batchSize, true, seed);
+        DataSetIterator testIter  = new MnistDataSetIterator(batchSize, false, seed);
+
+        System.out.println("Строим CNN...");
+
+        MultiLayerConfiguration conf = new NeuralNetConfiguration.Builder()
+                .seed(seed)
+                .weightInit(WeightInit.XAVIER)
+                .updater(new Adam(1e-3))
+                .list()
+                // 1-й свёрточный слой
+                .layer(new ConvolutionLayer.Builder(5, 5)
+                        .nIn(1)
+                        .stride(1, 1)
+                        .nOut(20)
+                        .activation(Activation.RELU)
+                        .build())
+                .layer(new SubsamplingLayer.Builder(SubsamplingLayer.PoolingType.MAX)
+                        .kernelSize(2, 2)
+                        .stride(2, 2)
+                        .build())
+                // 2-й свёрточный слой
+                .layer(new ConvolutionLayer.Builder(5, 5)
+                        .stride(1, 1)
+                        .nOut(50)
+                        .activation(Activation.RELU)
+                        .build())
+                .layer(new SubsamplingLayer.Builder(SubsamplingLayer.PoolingType.MAX)
+                        .kernelSize(2, 2)
+                        .stride(2, 2)
+                        .build())
+                // Полносвязный слой
+                .layer(new DenseLayer.Builder()
+                        .nOut(500)
+                        .activation(Activation.RELU)
+                        .build())
+                // Выходной слой (10 классов)
+                .layer(new OutputLayer.Builder(LossFunctions.LossFunction.NEGATIVELOGLIKELIHOOD)
+                        .nOut(numClasses)
+                        .activation(Activation.SOFTMAX)
+                        .build())
+                .setInputType(InputType.convolutionalFlat(28, 28, 1))
+                .build();
+
+        MultiLayerNetwork model = new MultiLayerNetwork(conf);
+        model.init();
+        model.setListeners(new ScoreIterationListener(100));
+
+        System.out.println("Начинаем обучение (" + epochs + " эпох)...");
+        long start = System.currentTimeMillis();
+
+        for (int i = 0; i < epochs; i++) {
+            model.fit(trainIter);
+            System.out.println("Эпоха " + (i + 1) + " завершена");
+            trainIter.reset();
+        }
+
+        long time = System.currentTimeMillis() - start;
+        System.out.println("Обучение заняло: " + (time / 1000.0) + " сек");
+
+        System.out.println("Оцениваем точность на тестовой выборке...");
+        Evaluation eval = model.evaluate(testIter);
+        System.out.println(eval.stats());
+        System.out.println("Accuracy: " + eval.accuracy());
+
+        testIter.reset();
+        var testBatch = testIter.next();
+        INDArray example = testBatch.getFeatures().getRow(0).reshape(1, 1, 28, 28); // правильная форма для CNN
+        INDArray output = model.output(example);
+        int predicted = output.argMax(1).getInt(0);
+
+        System.out.println("Пример предсказания одной цифры: " + predicted);
+        System.out.println("Настоящая метка: " + testBatch.getLabels().getRow(0).argMax(0).getInt(0));
     }
 }

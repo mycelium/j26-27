@@ -19,6 +19,16 @@ repositories {
 dependencies {
     // This dependency is used by the application.
     implementation(libs.guava)
+
+    // ===== DeepLearning4j =====
+    val dl4jVersion = "1.0.0-M2.1"
+
+    implementation("org.deeplearning4j:deeplearning4j-core:$dl4jVersion")
+    implementation("org.nd4j:nd4j-native-platform:$dl4jVersion")   // CPU backend
+    implementation("org.deeplearning4j:deeplearning4j-datasets:$dl4jVersion") // MNIST
+
+    // логирование (чтобы не было кучи предупреждений)
+    implementation("ch.qos.logback:logback-classic:1.4.14")
 }
 
 testing {
@@ -34,11 +44,15 @@ testing {
 // Apply a specific Java toolchain to ease working on different environments.
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(23)
+        languageVersion = JavaLanguageVersion.of(17)
     }
 }
 
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+}
+
+tasks.named<JavaExec>("run") {
+    jvmArgs("-Xmx6g", "-Dorg.bytedeco.javacpp.maxphysicalbytes=8G", "-Dorg.bytedeco.javacpp.maxbytes=6G")
 }
