@@ -34,8 +34,10 @@ public class App {
                 throw new IllegalArgumentException("Epochs must be at least 1.");
             }
             train(epochs);
+        } else if (args.length == 2 && args[0].equals("predict")) {
+            predict(Path.of(args[1]));
         } else {
-            System.err.println("Usage: App train [epochs]");
+            System.err.println("Usage: App train [epochs] | predict <image>");
             System.exit(1);
         }
     }
@@ -93,5 +95,14 @@ public class App {
         Files.createDirectories(MODEL.getParent());
         model.save(MODEL.toFile(), false);
         System.out.println("Saved model to " + MODEL);
+    }
+
+    private static void predict(Path file) throws IOException {
+        if (!Files.isRegularFile(MODEL)) {
+            throw new IOException("Model not found. Run train first.");
+        }
+        var image = DigitImage.read(file);
+        var model = MultiLayerNetwork.load(MODEL.toFile(), false);
+        System.out.println(model.predict(image)[0]);
     }
 }
