@@ -12,6 +12,7 @@ public class MatrixMultPar {
     private static volatile double[][] lastResult;
 
     public static double[][] multiplyParallel(double[][] firstMatrix, double[][] secondMatrix) {
+        // 7 worked well in the benchmarks on my mac
         int threads = Math.min(PREFERRED_THREADS, Runtime.getRuntime().availableProcessors());
         return multiplyParallel(firstMatrix, secondMatrix, threads);
     }
@@ -33,12 +34,14 @@ public class MatrixMultPar {
         var pool = Executors.newFixedThreadPool(workers);
         try {
             List<Future<?>> jobs = new ArrayList<>();
-            // each job writes to its own rows
+            // give each worker its own chunk of rows
             for (int i = 0; i < workers; i++) {
                 int start = (int) ((long) i * rows / workers);
                 int end = (int) ((long) (i + 1) * rows / workers);
                 jobs.add(pool.submit(() -> multiplyRows(firstMatrix, secondMatrix, result, start, end)));
             }
+
+            // wait for all the workers to finish
             for (Future<?> job : jobs) {
                 job.get();
             }
@@ -57,6 +60,7 @@ public class MatrixMultPar {
         for (int i = start; i < end && !Thread.currentThread().isInterrupted(); i++) {
             double[] firstRow = first[i];
             double[] resultRow = result[i];
+            // same loop order as in lab 1, go along the rows
             for (int k = 0; k < second.length; k++) {
                 double value = firstRow[k];
                 double[] secondRow = second[k];
@@ -97,10 +101,12 @@ public class MatrixMultPar {
         for (int size : sizes) {
             System.out.printf("%nMatrix size: %d x %d%n", size, size);
             int maxThreads = Math.min(available, size);
+            // fill the matrices once so every run gets the same inputs
             double[][] first = randomMatrix(size, random);
             double[][] second = randomMatrix(size, random);
             double[][] expected = MatrixMult.multiplyOptimized(first, second);
 
+            // warm up each version and check it against lab 1
             for (int threads = 0; threads <= maxThreads; threads++) {
                 lastResult = multiplyForBenchmark(first, second, threads);
                 if (!Arrays.deepEquals(expected, lastResult)) {
@@ -139,6 +145,7 @@ public class MatrixMultPar {
     }
 
     private static double[][] multiplyForBenchmark(double[][] first, double[][] second, int threads) {
+        // use 0 for the original lab 1 method
         return threads == 0 ? MatrixMult.multiplyOptimized(first, second)
                 : multiplyParallel(first, second, threads);
     }

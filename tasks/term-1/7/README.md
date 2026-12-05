@@ -16,15 +16,12 @@
 Команды выполняются из папки лабораторной работы.
 
 ```sh
-javac -d out ../1/MatrixMult.java MatrixMultPar.java MatrixMultParTest.java
-java -cp out MatrixMultParTest
+javac -d out ../1/MatrixMult.java MatrixMultPar.java
 java -Xms512m -Xmx512m -cp out MatrixMultPar
 ```
 
 По умолчанию замеряются матрицы 1000 × 1000 и 1600 × 1600. Размеры можно
 передать аргументами, например `java -cp out MatrixMultPar 1200 1600`.
-Проверки охватывают прямоугольные матрицы, деление строк на неравные части,
-число потоков больше числа строк и некорректные входные данные. Все проверки прошли.
 
 ## Замеры
 
