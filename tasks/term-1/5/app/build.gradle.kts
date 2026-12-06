@@ -19,6 +19,12 @@ repositories {
 dependencies {
     // This dependency is used by the application.
     implementation(libs.guava)
+
+    implementation("edu.stanford.nlp:stanford-corenlp:4.6.0")
+    implementation("edu.stanford.nlp:stanford-corenlp:4.6.0:models")
+    implementation("edu.stanford.nlp:stanford-corenlp:4.6.0:models-english")
+
+    implementation("com.opencsv:opencsv:5.10")
 }
 
 testing {
@@ -40,5 +46,10 @@ java {
 
 application {
     // Define the main class for the application.
-    mainClass = "org.example.App"
+    mainClass = "sycheva.sentiment.App"
+    applicationDefaultJvmArgs = listOf("-Xmx4g", "-Dstdout.encoding=UTF-8")
+}
+
+tasks.withType<Test> {
+    maxHeapSize = "4g"
 }
