@@ -16,7 +16,7 @@ import java.util.Properties;
 public class App {
     public static void main(String[] args) throws IOException {
         Properties props = new Properties();
-        props.setProperty("annotators", "tokenize,split,parse,sentiment");
+        props.setProperty("annotators", "tokenize,ssplit,parse,sentiment");
         StanfordCoreNLP pipeline = new StanfordCoreNLP(props);
 
         try (BufferedReader reader = Files.newBufferedReader(Path.of("dataset/IMDB Dataset.csv"))) {
