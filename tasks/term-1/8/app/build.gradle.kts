@@ -17,8 +17,15 @@ repositories {
 }
 
 dependencies {
-    // This dependency is used by the application.
-    implementation(libs.guava)
+    implementation(libs.dl4j.nn)
+    implementation(libs.dl4j.datasets) {
+        // MNIST loads IDX data directly, and ImageIO handles input images.
+        exclude(group = "org.datavec", module = "datavec-data-image")
+    }
+    runtimeOnly(libs.nd4j.native)
+    runtimeOnly(variantOf(libs.nd4j.native) { classifier("linux-x86_64") })
+    runtimeOnly(variantOf(libs.openblas) { classifier("linux-x86_64") })
+    runtimeOnly("org.slf4j:slf4j-simple:1.7.36")
 }
 
 testing {
@@ -34,11 +41,16 @@ testing {
 // Apply a specific Java toolchain to ease working on different environments.
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(23)
+        languageVersion = JavaLanguageVersion.of(17)
     }
 }
 
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+}
+
+tasks.named<JavaExec>("run") {
+    workingDir = rootProject.projectDir
+    systemProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn")
 }

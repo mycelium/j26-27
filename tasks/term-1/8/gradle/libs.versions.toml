@@ -2,7 +2,11 @@
 # https://docs.gradle.org/current/userguide/platforms.html#sub::toml-dependencies-format
 
 [versions]
-guava = "33.4.5-jre"
+dl4j = "1.0.0-M2.1"
+openblas = "0.3.19-1.5.7"
 
 [libraries]
-guava = { module = "com.google.guava:guava", version.ref = "guava" }
+dl4j-nn = { module = "org.deeplearning4j:deeplearning4j-nn", version.ref = "dl4j" }
+dl4j-datasets = { module = "org.deeplearning4j:deeplearning4j-datasets", version.ref = "dl4j" }
+nd4j-native = { module = "org.nd4j:nd4j-native", version.ref = "dl4j" }
+openblas = { module = "org.bytedeco:openblas", version.ref = "openblas" }
