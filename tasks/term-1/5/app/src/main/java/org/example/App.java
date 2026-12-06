@@ -16,6 +16,7 @@ import java.util.Properties;
 
 public class App {
     public static void main(String[] args) throws IOException {
+        int limit = args.length > 0 ? Integer.parseInt(args[0]) : Integer.MAX_VALUE;
         Properties props = new Properties();
         props.setProperty("annotators", "tokenize,ssplit,parse,sentiment");
         StanfordCoreNLP pipeline = new StanfordCoreNLP(props);
@@ -27,7 +28,7 @@ public class App {
             writer.newLine();
 
             String line;
-            while ((line = reader.readLine()) != null) {
+            for (int i = 0; i < limit && (line = reader.readLine()) != null; i++) {
                 String review = line.substring(0, line.lastIndexOf(','));
                 if (review.startsWith("\"")) {
                     review = review.substring(1, review.length() - 1).replace("\"\"", "\"");
