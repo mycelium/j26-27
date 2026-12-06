@@ -18,7 +18,7 @@ public class App {
                 }
                 review = review.replace("<br />", " ");
 
-                System.out.println(revie);
+                System.out.println(review);
             }
         }
     }
