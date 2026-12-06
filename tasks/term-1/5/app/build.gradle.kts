@@ -20,3 +20,7 @@ java {
 application {
     mainClass = "org.example.App"
 }
+
+tasks.named<JavaExec>("run") {
+    maxHeapSize = "8g"
+}
