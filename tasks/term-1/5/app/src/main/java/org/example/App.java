@@ -39,8 +39,9 @@ public class App {
                             sentence.get(SentimentCoreAnnotations.SentimentAnnotatedTree.class));
                 }
                 double average = (double) sum / sentences.size();
+                String predict = average <= 1.5 ? "negative" : average >= 2.5 ? "positive" : "neutral";
 
-                System.out.println(average);
+                System.out.println(predict);
             }
         }
     }
