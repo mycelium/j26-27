@@ -12,7 +12,13 @@ public class App {
 
             String line;
             while ((line = reader.readLine()) != null) {
-                System.out.println(line);
+                String review = line.substring(0, line.lastIndexOf(','));
+                if (review.startsWith("\"")) {
+                    review = review.substring(1, review.length() - 1).replace("\"\"", "\"");
+                }
+                review = review.replace("<br />", " ");
+
+                System.out.println(revie);
             }
         }
     }
