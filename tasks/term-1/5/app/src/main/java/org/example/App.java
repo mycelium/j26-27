@@ -7,6 +7,7 @@ import edu.stanford.nlp.sentiment.SentimentCoreAnnotations;
 import edu.stanford.nlp.util.CoreMap;
 
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,8 +20,11 @@ public class App {
         props.setProperty("annotators", "tokenize,ssplit,parse,sentiment");
         StanfordCoreNLP pipeline = new StanfordCoreNLP(props);
 
-        try (BufferedReader reader = Files.newBufferedReader(Path.of("dataset/IMDB Dataset.csv"))) {
+        try (BufferedReader reader = Files.newBufferedReader(Path.of("dataset/IMDB Dataset.csv"));
+             BufferedWriter writer = Files.newBufferedWriter(Path.of("results.csv"))) {
             reader.readLine();
+            writer.write("review,orig,predict");
+            writer.newLine();
 
             String line;
             while ((line = reader.readLine()) != null) {
@@ -30,18 +34,17 @@ public class App {
                 }
                 review = review.replace("<br />", " ");
 
-                List<CoreMap> sentences = pipeline.process(review)
-                        .get(CoreAnnotations.SentencesAnnotation.class);
+                List<CoreMap> sentences = pipeline.process(review).get(CoreAnnotations.SentencesAnnotation.class);
 
                 int sum = 0;
                 for (CoreMap sentence : sentences) {
-                    sum += RNNCoreAnnotations.getPredictedClass(
-                            sentence.get(SentimentCoreAnnotations.SentimentAnnotatedTree.class));
+                    sum += RNNCoreAnnotations.getPredictedClass(sentence.get(SentimentCoreAnnotations.SentimentAnnotatedTree.class));
                 }
                 double average = (double) sum / sentences.size();
                 String predict = average <= 1.5 ? "negative" : average >= 2.5 ? "positive" : "neutral";
 
-                System.out.println(predict);
+                writer.write(line + "," + predict);
+                writer.newLine();
             }
         }
     }
