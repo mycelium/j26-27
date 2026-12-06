@@ -42,7 +42,7 @@ public class App {
                     sum += RNNCoreAnnotations.getPredictedClass(sentence.get(SentimentCoreAnnotations.SentimentAnnotatedTree.class));
                 }
                 double average = (double) sum / sentences.size();
-                String predict = average <= 1.5 ? "negative" : average >= 2.5 ? "positive" : "neutral";
+                String predict = average <= 1.7 ? "negative" : average >= 2.11 ? "positive" : "neutral";
 
                 writer.write(line + "," + predict);
                 writer.newLine();
