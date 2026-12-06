@@ -40,5 +40,6 @@ java {
 
 application {
     // Define the main class for the application.
-    mainClass = 'org.example.App'
+    mainClass = 'sycheva.knn.App'
+    applicationDefaultJvmArgs = ['-Dstdout.encoding=UTF-8']
 }
