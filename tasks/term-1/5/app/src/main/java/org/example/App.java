@@ -1,12 +1,24 @@
 package org.example;
 
+import edu.stanford.nlp.ling.CoreAnnotations;
+import edu.stanford.nlp.neural.rnn.RNNCoreAnnotations;
+import edu.stanford.nlp.pipeline.StanfordCoreNLP;
+import edu.stanford.nlp.sentiment.SentimentCoreAnnotations;
+import edu.stanford.nlp.util.CoreMap;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Properties;
 
 public class App {
     public static void main(String[] args) throws IOException {
+        Properties props = new Properties();
+        props.setProperty("annotators", "tokenize,split,parse,sentiment");
+        StanfordCoreNLP pipeline = new StanfordCoreNLP(props);
+
         try (BufferedReader reader = Files.newBufferedReader(Path.of("dataset/IMDB Dataset.csv"))) {
             reader.readLine();
 
@@ -18,7 +30,17 @@ public class App {
                 }
                 review = review.replace("<br />", " ");
 
-                System.out.println(review);
+                List<CoreMap> sentences = pipeline.process(review)
+                        .get(CoreAnnotations.SentencesAnnotation.class);
+
+                int sum = 0;
+                for (CoreMap sentence : sentences) {
+                    sum += RNNCoreAnnotations.getPredictedClass(
+                            sentence.get(SentimentCoreAnnotations.SentimentAnnotatedTree.class));
+                }
+                double average = (double) sum / sentences.size();
+
+                System.out.println(average);
             }
         }
     }
