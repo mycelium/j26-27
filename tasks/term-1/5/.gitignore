@@ -6,3 +6,6 @@ build
 
 # Ignore dataset
 dataset/
+
+# Ignore results
+results.csv
