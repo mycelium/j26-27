@@ -16,8 +16,11 @@ public class App {
                 new Point(6, 7, "C"), new Point(5, 9, "C")
         );
 
+        double x = 2;
+        double y = 2;
+
         for (Point p : points) {
-            System.out.println(p);
+            System.out.println(p + " distance: " + Math.hypot(p.x() - x, p.y() - y));
         }
     }
 }
