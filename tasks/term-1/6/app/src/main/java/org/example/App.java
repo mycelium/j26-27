@@ -1,7 +1,13 @@
+
+
+
+
+
 package org.example;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Comparator;
 
 public class App {
     record Point(double x, double y, String label) {}
@@ -19,8 +25,7 @@ public class App {
         double x = 2;
         double y = 2;
 
-        for (Point p : points) {
-            System.out.println(p + " distance: " + Math.hypot(p.x() - x, p.y() - y));
-        }
+        points.sort(Comparator.comparingDouble(p -> Math.hypot(p.x() - x, p.y() - y)));
+        System.out.println("Nearest: " + points.get(0).label());
     }
 }
