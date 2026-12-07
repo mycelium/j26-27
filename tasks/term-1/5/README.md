@@ -1,10 +1,24 @@
-# Лабораторная работа 5
+# 5. Java: Sentiment Analysis with CoreNLP
 
-Программа читает отзывы из IMDb Dataset и определяет тональность каждого отзыва с помощью Stanford CoreNLP. Для каждого отзыва выводятся его номер и одна из меток: `positive`, `negative` или `neutral`.
+## Файлы
+
+- `app/src/main/java/org/example/App.java` — чтение отзывов и определение их тональности.
+- `app/src/test/java/org/example/AppTest.java` — тест преобразования оценок CoreNLP в метки.
+- `app/build.gradle.kts` — зависимости Stanford CoreNLP, модели и OpenCSV.
+
+## Постановка задачи
+
+Используя [датасет отзывов на фильмы IMDb](https://drive.google.com/file/d/15oxF9_ifxKMBs56eUIaziD4nRH3VUV9E)
+Используя [Java-библиотеку Stanford CoreNLP](https://mvnrepository.com/artifact/edu.stanford.nlp/stanford-corenlp)
+Разработать приложение, которое принимает набор отзывов на фильмы и для каждого из них проставляет оценку:
+
+- `positive`
+- `negative`
+- `neutral`
 
 ## Датасет
 
-Скачайте [IMDb Dataset](https://drive.google.com/file/d/15oxF9_ifxKMBs56eUIaziD4nRH3VUV9E) и поместите файл `IMDB Dataset.csv` в папку `data`:
+Скачайте датасет по ссылке выше и поместите файл `IMDB Dataset.csv` в папку `data`:
 
 ```text
 data/IMDB Dataset.csv
