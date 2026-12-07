@@ -17,8 +17,9 @@ repositories {
 }
 
 dependencies {
-    // This dependency is used by the application.
-    implementation(libs.guava)
+    implementation("edu.stanford.nlp:stanford-corenlp:4.6.0")
+    runtimeOnly("edu.stanford.nlp:stanford-corenlp:4.6.0:models")
+    implementation("com.opencsv:opencsv:5.9")
 }
 
 testing {
@@ -34,11 +35,16 @@ testing {
 // Apply a specific Java toolchain to ease working on different environments.
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(23)
+        languageVersion = JavaLanguageVersion.of(21)
     }
 }
 
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+}
+
+tasks.named<JavaExec>("run") {
+    workingDir = rootProject.projectDir
+    jvmArgs("-Xmx2g")
 }
