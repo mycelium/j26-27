@@ -8,77 +8,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public class MatrixMultPar {
-    public static void main(String[] args){
-        if (args.length > 2){
-            System.out.println("Usage: java MatrixMultPar.java [size] [repeats]");
-            return;
-        }
-        int size = args.length > 0 ? Integer.parseInt(args[0]) : 1024;
-        int repeats = args.length > 1 ? Integer.parseInt(args[1]) : 3;
-        if (size < 1 || repeats < 1){
-            throw new IllegalArgumentException("Size and repeats must be positive.");
-        }
-
-        double[][] firstMatrix = randomMatrix(size); // Генерация не входит в замеры
-        double[][] secondMatrix = randomMatrix(size);
-        int maxThreads = Math.min(Runtime.getRuntime().availableProcessors(), size);
-        System.out.printf("Matrix size: %d x %d, repeats: %d, available processors: %d%n",
-                size, size, repeats, Runtime.getRuntime().availableProcessors());
-
-        double[][] expected = multiply(firstMatrix, secondMatrix); // Прогрев однопоточной версии
-        long sequentialTotal = 0;
-        for (int repeat = 0; repeat < repeats; repeat++){
-            long start = System.nanoTime();
-            expected = multiply(firstMatrix, secondMatrix);
-            sequentialTotal += System.nanoTime() - start;
-        }
-        double sequentialSeconds = sequentialTotal / (double) repeats / 1e9;
-        System.out.printf(Locale.ROOT, "Sequential average: %.4f s%n", sequentialSeconds);
-        System.out.printf("%7s %12s %10s%n", "Threads", "Average (s)", "Speedup");
-
-        int bestThreads = 1;
-        double bestSeconds = Double.POSITIVE_INFINITY;
-        for (int threads = 1; threads <= maxThreads; threads++){
-            checkResult(expected, multiplyParallel(firstMatrix, secondMatrix, threads)); // Прогрев текущего числа потоков
-            long parallelTotal = 0;
-            for (int repeat = 0; repeat < repeats; repeat++){
-                long start = System.nanoTime();
-                double[][] actual = multiplyParallel(firstMatrix, secondMatrix, threads);
-                parallelTotal += System.nanoTime() - start;
-                checkResult(expected, actual); // Проверка результата выполняется вне замера
-            }
-            double parallelSeconds = parallelTotal / (double) repeats / 1e9;
-            System.out.printf(Locale.ROOT, "%7d %12.4f %9.2fx%n",
-                    threads, parallelSeconds, sequentialSeconds / parallelSeconds);
-            if (parallelSeconds < bestSeconds){
-                bestSeconds = parallelSeconds;
-                bestThreads = threads;
-            }
-        }
-        System.out.printf("Results match for all thread counts%nBest thread count for this run: %d%n", bestThreads);
-    }
-
-    static double[][] randomMatrix(int n){ // Генератор из лабы 1 с фиксированным seed
-        double[][] m = new double[n][n];
-        Random r = new Random(1);
-        for (int i = 0; i < n; i++){
-            for (int j = 0; j < n; j++){
-                m[i][j] = r.nextDouble();
-            }
-        }
-        return m;
-    }
-
-    private static void checkResult(double[][] expected, double[][] actual){
-        for (int i = 0; i < expected.length; i++){
-            for (int j = 0; j < expected[i].length; j++){
-                if (!Double.isFinite(actual[i][j]) || Math.abs(expected[i][j] - actual[i][j]) > 1e-9){
-                    throw new IllegalStateException("Results differ at [" + i + "][" + j + "]");
-                }
-            }
-        }
-    }
-
     public static double[][] multiply(double[][] firstMatrix, double[][] secondMatrix){ // однопоточная реализация из 1-ой лабы
         if (firstMatrix == null || secondMatrix == null || firstMatrix.length == 0 || secondMatrix.length == 0) return null;
         int M = firstMatrix.length; // кол-во строк firstMatrix
@@ -121,22 +50,20 @@ public class MatrixMultPar {
             return null;
         }
         if (firstMatrix[0] == null || secondMatrix[0] == null){
-            throw new IllegalArgumentException("Matrix rows cannot be null.");
+            throw new IllegalArgumentException("Строки матриц не могут быть null.");
         }
         if (threadCount < 1){
-            throw new IllegalArgumentException("Thread count must be positive.");
+            throw new IllegalArgumentException("Число потоков должно быть положительным.");
         }
 
         int rows = firstMatrix.length;
         int sharedSize = firstMatrix[0].length;
         int columns = secondMatrix[0].length;
         if (sharedSize != secondMatrix.length){
-            throw new IllegalArgumentException("Columns of the first matrix must equal rows of the second matrix.");
+            throw new IllegalArgumentException("Число столбцов первой матрицы должно совпадать с числом строк второй.");
         }
-        validateRows(firstMatrix, sharedSize);
-        validateRows(secondMatrix, columns);
-
         double[][] result = new double[rows][columns];
+        final int BLOCK_SIZE = 64;
         int workerCount = Math.min(threadCount, rows);
         int rowsPerWorker = (rows + workerCount - 1) / workerCount;
         ExecutorService executor = Executors.newFixedThreadPool(workerCount);
@@ -147,11 +74,20 @@ public class MatrixMultPar {
                 int startRow = firstRow;
                 int endRow = Math.min(startRow + rowsPerWorker, rows);
                 tasks.add(executor.submit(() -> {
-                    for (int i = startRow; i < endRow; i++){
-                        for (int k = 0; k < sharedSize; k++){
-                            double value = firstMatrix[i][k];
-                            for (int j = 0; j < columns; j++){
-                                result[i][j] += value * secondMatrix[k][j];
+                    for (int si = startRow; si < endRow; si += BLOCK_SIZE){ // Блочное умножение строк текущего потока
+                        int iMax = Math.min(si + BLOCK_SIZE, endRow);
+                        for (int sk = 0; sk < sharedSize; sk += BLOCK_SIZE){
+                            int kMax = Math.min(sk + BLOCK_SIZE, sharedSize);
+                            for (int sj = 0; sj < columns; sj += BLOCK_SIZE){
+                                int jMax = Math.min(sj + BLOCK_SIZE, columns);
+
+                                for (int i = si; i < iMax; i++){
+                                    for (int k = sk; k < kMax; k++){
+                                        for (int j = sj; j < jMax; j++){
+                                            result[i][j] += firstMatrix[i][k] * secondMatrix[k][j];
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -162,9 +98,9 @@ public class MatrixMultPar {
             }
         }catch(InterruptedException exception){ // Восстанавливает флаг прерывания
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Matrix multiplication was interrupted.", exception);
+            throw new IllegalStateException("Умножение матриц было прервано.", exception);
         }catch(ExecutionException exception){ // Передаёт ошибку из рабочего потока
-            throw new IllegalStateException("A worker failed during matrix multiplication.", exception.getCause());
+            throw new IllegalStateException("Ошибка рабочего потока при умножении матриц.", exception.getCause());
         }finally{ // Останавливает пул потоков после вычисления
             executor.shutdownNow();
         }
@@ -172,11 +108,57 @@ public class MatrixMultPar {
         return result;
     }
 
-    private static void validateRows(double[][] matrix, int expectedColumns){ // Проверяет одинаковую длину строк
-        for (double[] row : matrix){
-            if (row == null || row.length != expectedColumns){
-                throw new IllegalArgumentException("Matrix rows must all have the same length.");
+    static double[][] randomMatrix(int n){
+        double[][] m = new double[n][n];
+        Random r = new Random(1);
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++)
+                m[i][j] = r.nextDouble();
+        return m;
+    }
+
+    private static void checkResult(double[][] expected, double[][] actual){
+        for (int i = 0; i < expected.length; i++){
+            for (int j = 0; j < expected[i].length; j++){
+                if (!Double.isFinite(actual[i][j]) || Math.abs(expected[i][j] - actual[i][j]) > 1e-9){
+                    throw new IllegalStateException("Результаты различаются в элементе [" + i + "][" + j + "]");
+                }
             }
+        }
+    }
+
+    private static void compare(double[][] firstMatrix, double[][] secondMatrix){
+        int size = firstMatrix.length;
+        int maxThreads = Math.min(Runtime.getRuntime().availableProcessors(), size);
+        System.out.printf("Матрицы: %d × %d%n", size, size);
+
+        long start = System.nanoTime();
+        double[][] expected = multiply(firstMatrix, secondMatrix);
+        double sequentialSeconds = (System.nanoTime() - start) / 1e9;
+        System.out.printf(Locale.ROOT, "Однопоточная: %.4f с%n", sequentialSeconds);
+        System.out.printf("%7s %18s%n", "Потоки", "Многопоточная, с");
+
+        int bestThreads = 1;
+        double bestSeconds = Double.POSITIVE_INFINITY;
+        for (int threads = 1; threads <= maxThreads; threads++){
+            start = System.nanoTime();
+            double[][] actual = multiplyParallel(firstMatrix, secondMatrix, threads);
+            double parallelSeconds = (System.nanoTime() - start) / 1e9;
+            checkResult(expected, actual); // Проверка выполняется вне замера
+            System.out.printf(Locale.ROOT, "%7d %18.4f%n", threads, parallelSeconds);
+            if (parallelSeconds < bestSeconds){
+                bestSeconds = parallelSeconds;
+                bestThreads = threads;
+            }
+        }
+        System.out.printf(Locale.ROOT, "Лучший вариант: %d потоков, ускорение %.2f раза%n%n", bestThreads, sequentialSeconds / bestSeconds);
+    }
+
+    public static void main(String[] args){
+        for (int n : new int[]{100, 300, 500, 1000}){
+            double[][] fst = randomMatrix(n);
+            double[][] snd = randomMatrix(n);
+            compare(fst, snd);
         }
     }
 }
