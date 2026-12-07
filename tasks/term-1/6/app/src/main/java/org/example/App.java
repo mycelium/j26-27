@@ -3,19 +3,97 @@
  */
 package org.example;
 
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import javax.imageio.ImageIO;
 
 public class App {
+    private static final Map<String, Color> CLASS_COLORS = Map.of(
+            "Class A", new Color(40, 100, 220),
+            "Class B", new Color(220, 70, 60),
+            "Class C", new Color(40, 155, 90)
+    );
+
     private static List<Point<String>> samplePoints(){
         return List.of(new Point<>(1.0, 1.0, "Class A"), new Point<>(1.5, 2.0, "Class A"),
                 new Point<>(2.0, 1.2, "Class A"), new Point<>(7.0, 1.0, "Class B"),
                 new Point<>(8.0, 1.8, "Class B"), new Point<>(7.4, 2.4, "Class B"),
                 new Point<>(4.0, 7.0, "Class C"), new Point<>(5.0, 8.0, "Class C"),
                 new Point<>(5.8, 6.8, "Class C"));
+    }
+
+    private static void savePlot(List<Point<String>> points, double queryX, double queryY, String predictedClass) throws IOException {
+        int width = 720;
+        int height = 520;
+        int left = 60;
+        int right = 30;
+        int top = 60;
+        int bottom = 50;
+
+        double minX = Math.min(points.stream().mapToDouble(Point::x).min().orElseThrow(), queryX);
+        double maxX = Math.max(points.stream().mapToDouble(Point::x).max().orElseThrow(), queryX);
+        double minY = Math.min(points.stream().mapToDouble(Point::y).min().orElseThrow(), queryY);
+        double maxY = Math.max(points.stream().mapToDouble(Point::y).max().orElseThrow(), queryY);
+        double marginX = Math.max(1.0, (maxX - minX) * 0.1);
+        double marginY = Math.max(1.0, (maxY - minY) * 0.1);
+        minX -= marginX;
+        maxX += marginX;
+        minY -= marginY;
+        maxY += marginY;
+
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        graphics.setColor(Color.WHITE);
+        graphics.fillRect(0, 0, width, height);
+
+        graphics.setColor(Color.BLACK);
+        graphics.drawString("KNN: points and predicted class", left, 25);
+        graphics.drawLine(left, top, left, height - bottom);
+        graphics.drawLine(left, height - bottom, width - right, height - bottom);
+        graphics.drawString(String.format("%.1f", minX), left - 10, height - bottom + 20);
+        graphics.drawString(String.format("%.1f", maxX), width - right - 15, height - bottom + 20);
+        graphics.drawString(String.format("%.1f", minY), left - 35, height - bottom);
+        graphics.drawString(String.format("%.1f", maxY), left - 35, top + 5);
+
+        for (Point<String> point : points){
+            int x = left + (int) ((point.x() - minX) / (maxX - minX) * (width - left - right));
+            int y = height - bottom - (int) ((point.y() - minY) / (maxY - minY) * (height - top - bottom));
+            graphics.setColor(CLASS_COLORS.get(point.label()));
+            graphics.fillOval(x - 7, y - 7, 14, 14);
+        }
+
+        int queryPixelX = left + (int) ((queryX - minX) / (maxX - minX) * (width - left - right));
+        int queryPixelY = height - bottom - (int) ((queryY - minY) / (maxY - minY) * (height - top - bottom));
+        graphics.setColor(CLASS_COLORS.get(predictedClass));
+        graphics.fillOval(queryPixelX - 10, queryPixelY - 10, 20, 20);
+        graphics.setColor(Color.BLACK);
+        graphics.setStroke(new BasicStroke(2));
+        graphics.drawOval(queryPixelX - 10, queryPixelY - 10, 20, 20);
+        graphics.drawString("Input: " + predictedClass, queryPixelX + 12, queryPixelY - 10);
+
+        int legendX = left + 10;
+        for (String label : List.of("Class A", "Class B", "Class C")){
+            graphics.setColor(CLASS_COLORS.get(label));
+            graphics.fillOval(legendX, 38, 12, 12);
+            graphics.setColor(Color.BLACK);
+            graphics.drawString(label, legendX + 17, 49);
+            legendX += 120;
+        }
+        graphics.dispose();
+        Path output = Path.of("knn-plot.png");
+        ImageIO.write(image, "png", output.toFile());
+        System.out.println("Plot saved to: " + output.toAbsolutePath());
     }
 
     public record Point<T>(double x, double y, T label){
@@ -56,7 +134,8 @@ public class App {
             }
 
             int mostVotes = votes.values().stream().mapToInt(Integer::intValue).max().orElseThrow();
-            for (Point<T> point : nearestPoints){// При равенстве голосов выбираем метку ближайшего соседа
+            // При равенстве голосов выбираем метку ближайшего соседа.
+            for (Point<T> point : nearestPoints){
                 if (votes.get(point.label()) == mostVotes){
                     return point.label();
                 }
@@ -69,7 +148,7 @@ public class App {
         }
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         if (args.length != 3){
             System.out.println("Usage: ./gradlew run --args=\"x y k\"");
             return;
@@ -81,5 +160,6 @@ public class App {
         KnnClassifier<String> classifier = new KnnClassifier<>(samplePoints());
         String predictedClass = classifier.classify(x, y, k);
         System.out.printf("Predicted class: %s%n", predictedClass);
+        savePlot(samplePoints(), x, y, predictedClass);
     }
 }
