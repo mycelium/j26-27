@@ -4,11 +4,12 @@
 package org.example;
 
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AppTest {
-    @Test void appHasAGreeting() {
-        App classUnderTest = new App();
-        assertNotNull(classUnderTest.getGreeting(), "app should have a greeting");
+    @Test void mapsCoreNlpSentenceScoresToRequiredLabels(){
+        assertEquals("negative", App.classify(1.4));
+        assertEquals("neutral", App.classify(2.0));
+        assertEquals("positive", App.classify(2.6));
     }
 }
