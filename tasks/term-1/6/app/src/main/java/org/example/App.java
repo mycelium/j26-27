@@ -46,10 +46,10 @@ public class App {
         }
 
         System.out.println("Class: " + label);
-        drawPlot(points, x, y);
+        drawPlot(points, x, y, label);
     }
 
-    private static void drawPlot(List<Point> points, double x, double y) throws IOException {
+    private static void drawPlot(List<Point> points, double x, double y, String label) throws IOException {
         BufferedImage image = new BufferedImage(600, 600, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
         Map<String, Color> colors = Map.of(
@@ -86,6 +86,16 @@ public class App {
         g.drawOval(px - 9, py - 9, 18, 18);
         g.drawLine(px - 6, py, px + 6, py);
         g.drawLine(px, py - 6, px, py + 6);
+
+        int legendX = 60;
+        for (String classLabel : List.of("A", "B", "C")) {
+            g.setColor(colors.get(classLabel));
+            g.fillOval(legendX, 565, 10, 10);
+            g.setColor(Color.BLACK);
+            g.drawString("Class " + classLabel, legendX + 15, 575);
+            legendX += 100;
+        }
+        g.drawString("Query: " + label, 365, 575);
         g.dispose();
         ImageIO.write(image, "png", new File("knn.png"));
     }
