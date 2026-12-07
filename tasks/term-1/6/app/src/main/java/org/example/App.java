@@ -3,7 +3,64 @@
  */
 package org.example;
 
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
 public class App {
+    public record Point<T>(double x, double y, T label){
+        public Point{
+            if (!Double.isFinite(x) || !Double.isFinite(y)){
+                throw new IllegalArgumentException("Point coordinates must be finite.");
+            }
+            Objects.requireNonNull(label, "Point class label cannot be null.");
+        }
+    }
+
+    public static final class KnnClassifier<T>{
+        private final List<Point<T>> trainingPoints;
+
+        public KnnClassifier(List<Point<T>> trainingPoints){
+            this.trainingPoints = List.copyOf(trainingPoints);
+            if (this.trainingPoints.isEmpty()){
+                throw new IllegalArgumentException("Training points cannot be empty.");
+            }
+        }
+
+        public T classify(double x, double y, int k){
+            if (!Double.isFinite(x) || !Double.isFinite(y)){
+                throw new IllegalArgumentException("Input coordinates must be finite.");
+            }
+            if (k < 1 || k > trainingPoints.size()){
+                throw new IllegalArgumentException("k must be between 1 and the number of training points.");
+            }
+
+            List<Point<T>> nearestPoints = trainingPoints.stream()
+                    .sorted(Comparator.comparingDouble(point -> distance(point, x, y)))
+                    .limit(k)
+                    .toList();
+
+            Map<T, Integer> votes = new HashMap<>();
+            for (Point<T> point : nearestPoints){
+                votes.merge(point.label(), 1, Integer::sum);
+            }
+
+            int mostVotes = votes.values().stream().mapToInt(Integer::intValue).max().orElseThrow();
+            for (Point<T> point : nearestPoints){// При равенстве голосов выбираем метку ближайшего соседа
+                if (votes.get(point.label()) == mostVotes){
+                    return point.label();
+                }
+            }
+            throw new IllegalStateException("No class label was selected.");
+        }
+
+        private double distance(Point<T> point, double x, double y){
+            return Math.hypot(point.x() - x, point.y() - y);
+        }
+    }
+
     public String getGreeting() {
         return "Hello World!";
     }
