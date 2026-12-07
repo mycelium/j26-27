@@ -6,6 +6,39 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public class MatrixMultPar {
+    public static double[][] multiply(double[][] firstMatrix, double[][] secondMatrix){ // однопоточная реализация из 1-ой лабы
+        if (firstMatrix == null || secondMatrix == null || firstMatrix.length == 0 || secondMatrix.length == 0) return null;
+        int M = firstMatrix.length; // кол-во строк firstMatrix
+        int K = firstMatrix[0].length; // кол-во столбцов firstMatrix (и строк secondMatrix)
+        int N = secondMatrix[0].length; // кол-во стоблцов secondMatrix
+
+        if (K != secondMatrix.length){
+            throw new IllegalArgumentException("Столбцы firstMatrix (" + K + ") должны быть равны строкам secondMatrix (" + secondMatrix.length + ")");
+        }
+        double[][] thirdMatrix = new double[M][N];
+        final int BLOCK_SIZE = 64; // оптимальный размер блока для процессорного кэша double-элементов
+
+        for (int si = 0; si < M; si += BLOCK_SIZE){ // внешние циклы делят матрицы на блоки
+            int iMax = Math.min(si + BLOCK_SIZE, M);
+            for (int sk = 0; sk < K; sk += BLOCK_SIZE){
+                int kMax = Math.min(sk + BLOCK_SIZE, K);
+                for (int sj = 0; sj < N; sj += BLOCK_SIZE){
+                    int jMax = Math.min(sj + BLOCK_SIZE, N);
+
+                    for (int i = si; i < iMax; i++){
+                        for (int k = sk; k < kMax; k++){
+                            for (int j = sj; j < jMax; j++){
+                                thirdMatrix[i][j] += firstMatrix[i][k] * secondMatrix[k][j];
+                            }
+                        }
+                    }
+
+                }
+            }
+        }
+        return thirdMatrix;
+    }
+
     public static double[][] multiplyParallel(double[][] firstMatrix, double[][] secondMatrix){ // Использует число доступных процессоров
         return multiplyParallel(firstMatrix, secondMatrix, Runtime.getRuntime().availableProcessors());
     }
@@ -54,12 +87,12 @@ public class MatrixMultPar {
             for (Future<?> task : tasks){
                 task.get();
             }
-        } catch(InterruptedException exception){ // Восстанавливает флаг прерывания
+        }catch(InterruptedException exception){ // Восстанавливает флаг прерывания
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Matrix multiplication was interrupted.", exception);
-        } catch(ExecutionException exception){ // Передаёт ошибку из рабочего потока
+        }catch(ExecutionException exception){ // Передаёт ошибку из рабочего потока
             throw new IllegalStateException("A worker failed during matrix multiplication.", exception.getCause());
-        } finally { // Останавливает пул потоков после вычисления
+        }finally{ // Останавливает пул потоков после вычисления
             executor.shutdownNow();
         }
 
