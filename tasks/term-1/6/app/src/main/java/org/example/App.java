@@ -62,6 +62,17 @@ public class App {
         g.setColor(Color.WHITE);
         g.fillRect(0, 0, 600, 600);
 
+        g.setColor(Color.BLACK);
+        g.drawRect(60, 40, 480, 480);
+        g.drawString("x", 550, 525);
+        g.drawString("y", 45, 30);
+        for (int i = 0; i <= 5; i++) {
+            int offset = i * 96;
+            String tick = String.format("%.1f", min + (max - min) * i / 5);
+            g.drawString(tick, 50 + offset, 538);
+            g.drawString(tick, 15, 524 - offset);
+        }
+
         for (Point p : points) {
             int px = 60 + (int) ((p.x() - min) * scale);
             int py = 520 - (int) ((p.y() - min) * scale);
