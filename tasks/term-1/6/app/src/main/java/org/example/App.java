@@ -5,11 +5,17 @@ import java.util.List;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
+import java.io.File;
+import java.io.IOException;
 
 public class App {
     record Point(double x, double y, String label) {}
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         List<Point> points = Arrays.asList(
                 new Point(1, 1, "A"), new Point(2, 1, "A"),
                 new Point(1, 3, "A"), new Point(3, 2, "A"),
@@ -40,5 +46,36 @@ public class App {
         }
 
         System.out.println("Class: " + label);
+        drawPlot(points, x, y);
+    }
+
+    private static void drawPlot(List<Point> points, double x, double y) throws IOException {
+        BufferedImage image = new BufferedImage(600, 600, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        Map<String, Color> colors = Map.of(
+                "A", Color.RED, "B", Color.BLUE, "C", new Color(0, 150, 0));
+
+        double min = Math.min(0, Math.min(x, y));
+        double max = Math.max(10, Math.max(x, y));
+        double scale = 480 / (max - min);
+
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, 600, 600);
+
+        for (Point p : points) {
+            int px = 60 + (int) ((p.x() - min) * scale);
+            int py = 520 - (int) ((p.y() - min) * scale);
+            g.setColor(colors.get(p.label()));
+            g.fillOval(px - 5, py - 5, 10, 10);
+        }
+
+        int px = 60 + (int) ((x - min) * scale);
+        int py = 520 - (int) ((y - min) * scale);
+        g.setColor(Color.BLACK);
+        g.drawOval(px - 9, py - 9, 18, 18);
+        g.drawLine(px - 6, py, px + 6, py);
+        g.drawLine(px, py - 6, px, py + 6);
+        g.dispose();
+        ImageIO.write(image, "png", new File("knn.png"));
     }
 }
