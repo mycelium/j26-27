@@ -8,13 +8,12 @@
 
 ## Постановка задачи
 
-Используя [датасет отзывов на фильмы IMDb](https://drive.google.com/file/d/15oxF9_ifxKMBs56eUIaziD4nRH3VUV9E)
-Используя [Java-библиотеку Stanford CoreNLP](https://mvnrepository.com/artifact/edu.stanford.nlp/stanford-corenlp)
-Разработать приложение, которое принимает набор отзывов на фильмы и для каждого из них проставляет оценку:
-
-- `positive`
-- `negative`
-- `neutral`
+- Используя датасет: https://drive.google.com/file/d/15oxF9_ifxKMBs56eUIaziD4nRH3VUV9E
+- Используя Java библиотеку: https://mvnrepository.com/artifact/edu.stanford.nlp/stanford-corenlp
+- Разработать приложение, которое принимает набор отзывов на фильмы и для каждого из них проставляет оценку:
+  - positive
+  - negative
+  - neutral
 
 ## Датасет
 
