@@ -10,6 +10,14 @@ import java.util.Map;
 import java.util.Objects;
 
 public class App {
+    private static List<Point<String>> samplePoints(){
+        return List.of(new Point<>(1.0, 1.0, "Class A"), new Point<>(1.5, 2.0, "Class A"),
+                new Point<>(2.0, 1.2, "Class A"), new Point<>(7.0, 1.0, "Class B"),
+                new Point<>(8.0, 1.8, "Class B"), new Point<>(7.4, 2.4, "Class B"),
+                new Point<>(4.0, 7.0, "Class C"), new Point<>(5.0, 8.0, "Class C"),
+                new Point<>(5.8, 6.8, "Class C"));
+    }
+
     public record Point<T>(double x, double y, T label){
         public Point{
             if (!Double.isFinite(x) || !Double.isFinite(y)){
@@ -61,11 +69,17 @@ public class App {
         }
     }
 
-    public String getGreeting() {
-        return "Hello World!";
-    }
-
     public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+        if (args.length != 3){
+            System.out.println("Usage: ./gradlew run --args=\"x y k\"");
+            return;
+        }
+        double x = Double.parseDouble(args[0]);
+        double y = Double.parseDouble(args[1]);
+        int k = Integer.parseInt(args[2]);
+
+        KnnClassifier<String> classifier = new KnnClassifier<>(samplePoints());
+        String predictedClass = classifier.classify(x, y, k);
+        System.out.printf("Predicted class: %s%n", predictedClass);
     }
 }
