@@ -4,11 +4,22 @@
 package org.example;
 
 import org.junit.Test;
-import static org.junit.Assert.*;
+
+import java.util.List;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 public class AppTest {
-    @Test public void appHasAGreeting() {
-        App classUnderTest = new App();
-        assertNotNull("app should have a greeting", classUnderTest.getGreeting());
+    @Test public void predictsClassByMajorityOfNearestPoints(){
+        List<App.Point<String>> points = List.of(new App.Point<>(0.0, 0.0, "A"), new App.Point<>(1.0, 0.0, "A"),
+                new App.Point<>(5.0, 5.0, "B"), new App.Point<>(6.0, 5.0, "B"), new App.Point<>(3.0, 3.0, "C"));
+        App.KnnClassifier<String> classifier = new App.KnnClassifier<>(points);
+        assertEquals("A", classifier.classify(0.2, 0.2, 3));
+    }
+
+    @Test public void rejectsKOutsideTrainingSet(){
+        App.KnnClassifier<String> classifier = new App.KnnClassifier<>(List.of(new App.Point<>(0.0, 0.0, "A")));
+
+        assertThrows(IllegalArgumentException.class, () -> classifier.classify(0.0, 0.0, 2));
     }
 }
