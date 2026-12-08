@@ -3,12 +3,71 @@
  */
 package org.example;
 
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
+
 public class App {
     public String getGreeting() {
         return "Hello World!";
     }
 
-    public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+    public static void main(String[] args) throws IOException {
+        List<LabeledPoint> dataset = List.of(
+                // Class A
+                new LabeledPoint(new Point(1.2, 1.5), "Class A"),
+                new LabeledPoint(new Point(1.8, 2.1), "Class A"),
+                new LabeledPoint(new Point(2.3, 1.4), "Class A"),
+                new LabeledPoint(new Point(2.5, 2.8), "Class A"),
+                new LabeledPoint(new Point(1.0, 2.6), "Class A"),
+                new LabeledPoint(new Point(3.1, 2.0), "Class A"),
+                new LabeledPoint(new Point(2.0, 3.2), "Class A"),
+                new LabeledPoint(new Point(1.5, 1.0), "Class A"),
+
+                // Class B
+                new LabeledPoint(new Point(6.5, 1.8), "Class B"),
+                new LabeledPoint(new Point(7.2, 2.3), "Class B"),
+                new LabeledPoint(new Point(8.0, 1.5), "Class B"),
+                new LabeledPoint(new Point(7.5, 3.0), "Class B"),
+                new LabeledPoint(new Point(6.8, 2.9), "Class B"),
+                new LabeledPoint(new Point(8.4, 2.5), "Class B"),
+                new LabeledPoint(new Point(7.0, 1.2), "Class B"),
+                new LabeledPoint(new Point(6.2, 2.2), "Class B"),
+
+                // Class C
+                new LabeledPoint(new Point(4.0, 6.2), "Class C"),
+                new LabeledPoint(new Point(4.8, 6.8), "Class C"),
+                new LabeledPoint(new Point(5.5, 6.0), "Class C"),
+                new LabeledPoint(new Point(4.3, 7.5), "Class C"),
+                new LabeledPoint(new Point(5.2, 7.3), "Class C"),
+                new LabeledPoint(new Point(3.6, 6.9), "Class C"),
+                new LabeledPoint(new Point(6.0, 6.6), "Class C"),
+                new LabeledPoint(new Point(4.7, 5.6), "Class C")
+        );
+
+        double x = 4.6;
+        double y = 4.0;
+        int k = 5;
+
+        if (args.length >= 2) {
+            x = Double.parseDouble(args[0]);
+            y = Double.parseDouble(args[1]);
+        }
+        if (args.length >= 3) {
+            k = Integer.parseInt(args[2]);
+        }
+
+        Point newPoint = new Point(x, y);
+        KnnClassifier classifier = new KnnClassifier(dataset, k);
+        String predictedClass = classifier.classify(newPoint);
+
+        System.out.printf(Locale.US, "Input point: (%.2f, %.2f)%n", newPoint.x(), newPoint.y());
+        System.out.printf("k = %d%n", k);
+        System.out.printf("Predicted class: %s%n", predictedClass);
+
+        File outputImage = new File("knn_plot.png");
+        PlotRenderer.render(classifier, newPoint, predictedClass, outputImage);
+        System.out.println("Plot saved to: " + outputImage.getAbsolutePath());
     }
 }
