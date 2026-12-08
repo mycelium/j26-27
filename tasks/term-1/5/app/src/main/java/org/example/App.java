@@ -3,12 +3,115 @@
  */
 package org.example;
 
+import edu.stanford.nlp.ling.CoreAnnotations;
+import edu.stanford.nlp.pipeline.Annotation;
+import edu.stanford.nlp.pipeline.StanfordCoreNLP;
+import edu.stanford.nlp.sentiment.SentimentCoreAnnotations;
+import edu.stanford.nlp.util.CoreMap;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
+
+import java.io.FileReader;
+import java.io.Reader;
+import java.nio.file.Paths;
+import java.util.Properties;
+import java.util.HashSet;
+import java.util.Random;
+import java.util.Set;
+
 public class App {
-    public String getGreeting() {
-        return "Hello World!";
+    private StanfordCoreNLP pipeline;
+
+    public App() {
+        Properties props = new Properties();
+        props.setProperty("annotators", "tokenize, ssplit, parse, sentiment");
+        this.pipeline = new StanfordCoreNLP(props);
     }
 
+    public String analyzeSentiment(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return "neutral";
+        }
+
+        Annotation annotation = pipeline.process(text);
+        int sentimentScore = 0;
+
+        for (CoreMap sentence : annotation.get(CoreAnnotations.SentencesAnnotation.class)) {
+            String sentiment = sentence.get(SentimentCoreAnnotations.SentimentClass.class);
+            
+            switch (sentiment) {
+                case "Very negative":
+                    sentimentScore -= 2;
+                    break;
+                case "Negative":
+                    sentimentScore -= 1;
+                    break;
+                case "Positive":
+                    sentimentScore += 1;
+                    break;
+                case "Very positive":
+                    sentimentScore += 2;
+                    break;
+                case "Neutral":
+                default:
+                    break;
+            }
+        }
+
+        if (sentimentScore > 0) {
+            return "positive";
+        } else if (sentimentScore < 0) {
+            return "negative";
+        } else {
+            return "neutral";
+        }
+    }
     public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+        System.out.println("Initializing NLP models (this may take a while)...");
+        App app = new App();
+        
+        String csvFilePath = "IMDB Dataset.csv"; 
+        
+        CSVFormat csvFormat = CSVFormat.DEFAULT.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .build();
+        
+        try (Reader reader = new FileReader(Paths.get(csvFilePath).toFile());
+             CSVParser csvParser = new CSVParser(reader, csvFormat)) {
+            
+            Random random = new Random();
+            Set<Integer> targetIndices = new HashSet<>();
+            while (targetIndices.size() < 5) {
+                targetIndices.add(random.nextInt(50000));
+            }
+            
+            int currentIndex = 0;
+            int processedCount = 0;
+            
+            for (CSVRecord csvRecord : csvParser) {
+                if (targetIndices.contains(currentIndex)) {
+                    String review = csvRecord.get("review");
+                    String actualSentiment = csvRecord.get("sentiment");
+                    
+                    String cleanReview = review.replaceAll("<[^>]*>", " ");
+                    String predictedSentiment = app.analyzeSentiment(cleanReview);
+                    
+                    System.out.println("Review #" + currentIndex);
+                    System.out.println("Actual: " + actualSentiment + " | NLP Prediction: " + predictedSentiment);
+                    System.out.println();
+
+                    processedCount++;
+                    
+                    if (processedCount >= 5) {
+                        break;
+                    }
+                }
+                currentIndex++;
+            }
+        } catch (Exception e) {
+            System.err.println("ERROR: " + e.getMessage());
+        }
     }
 }

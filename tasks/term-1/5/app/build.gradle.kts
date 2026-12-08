@@ -17,8 +17,10 @@ repositories {
 }
 
 dependencies {
-    // This dependency is used by the application.
-    implementation(libs.guava)
+    implementation("org.apache.commons:commons-csv:1.10.0")
+    
+    implementation("edu.stanford.nlp:stanford-corenlp:4.5.3")
+    implementation("edu.stanford.nlp:stanford-corenlp:4.5.3:models")
 }
 
 testing {
@@ -34,7 +36,7 @@ testing {
 // Apply a specific Java toolchain to ease working on different environments.
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(23)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
