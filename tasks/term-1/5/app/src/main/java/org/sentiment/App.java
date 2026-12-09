@@ -1,4 +1,4 @@
-package org.example;
+package org.sentiment;
 
 import java.io.BufferedReader;
 import java.io.IOException;

@@ -1,4 +1,4 @@
-package org.example;
+package org.knn;
 
 import java.io.BufferedReader;
 import java.io.IOException;

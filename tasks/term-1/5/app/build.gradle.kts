@@ -30,7 +30,7 @@ java {
 
 application {
     applicationName = "sentiments"
-    mainClass = "org.example.App"
+    mainClass = "org.sentiment.App"
     applicationDefaultJvmArgs = listOf("-Xmx2g")
 }
 

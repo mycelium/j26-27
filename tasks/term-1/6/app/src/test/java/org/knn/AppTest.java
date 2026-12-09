@@ -1,4 +1,4 @@
-package org.example;
+package org.knn;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;

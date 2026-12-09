@@ -1,4 +1,4 @@
-package org.example;
+package org.knn;
 
 public record Point(double x, double y) {
     public Point {

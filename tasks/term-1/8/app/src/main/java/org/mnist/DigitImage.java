@@ -1,4 +1,4 @@
-package org.example;
+package org.mnist;
 
 import java.awt.image.BufferedImage;
 import java.awt.image.Raster;

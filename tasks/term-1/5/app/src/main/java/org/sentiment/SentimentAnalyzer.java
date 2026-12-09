@@ -1,4 +1,4 @@
-package org.example;
+package org.sentiment;
 
 import edu.stanford.nlp.ling.CoreAnnotations.SentencesAnnotation;
 import edu.stanford.nlp.neural.rnn.RNNCoreAnnotations;

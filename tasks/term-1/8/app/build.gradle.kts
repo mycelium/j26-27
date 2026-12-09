@@ -33,7 +33,7 @@ java {
 }
 
 application {
-    mainClass = "org.example.App"
+    mainClass = "org.mnist.App"
     applicationDefaultJvmArgs = listOf("-Xmx2g", "-Djava.awt.headless=true", "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn")
 }
 

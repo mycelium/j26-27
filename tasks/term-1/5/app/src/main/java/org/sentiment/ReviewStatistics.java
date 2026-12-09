@@ -1,10 +1,10 @@
-package org.example;
+package org.sentiment;
 
 import java.io.PrintStream;
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
-import org.example.SentimentAnalyzer.Sentiment;
+import org.sentiment.SentimentAnalyzer.Sentiment;
 
 final class ReviewStatistics {
     private final Map<Sentiment, Long> predictions = new EnumMap<>(Sentiment.class);

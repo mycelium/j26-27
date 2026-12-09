@@ -1,4 +1,4 @@
-package org.example;
+package org.knn;
 
 import java.util.ArrayList;
 import java.util.Comparator;
