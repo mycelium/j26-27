@@ -16,9 +16,31 @@ repositories {
     mavenCentral()
 }
 
+val system = when (System.getProperty("os.name").substringBefore(' ')) {
+    "Mac" -> "macosx"
+    "Windows" -> "windows"
+    "Linux" -> "linux"
+    else -> error("Эта ОС не поддерживается")
+}
+val processor = when (System.getProperty("os.arch")) {
+    "arm64", "aarch64" -> "arm64"
+    "x86_64", "amd64" -> "x86_64"
+    else -> error("Неизвестная архитектура процессора")
+}
+val nativeLibrary = "$system-$processor"
+
 dependencies {
     // This dependency is used by the application.
     implementation(libs.guava)
+    implementation("org.deeplearning4j:deeplearning4j-nn:1.0.0-M2.1")
+    implementation("org.deeplearning4j:deeplearning4j-datasets:1.0.0-M2.1") {
+        exclude(group = "org.datavec", module = "datavec-data-image")
+    }
+    implementation("org.nd4j:nd4j-native:1.0.0-M2.1")
+    runtimeOnly("org.nd4j:nd4j-native:1.0.0-M2.1:$nativeLibrary")
+    runtimeOnly("org.bytedeco:openblas:0.3.19-1.5.7:$nativeLibrary")
+    runtimeOnly("org.bytedeco:javacpp:1.5.7:$nativeLibrary")
+    runtimeOnly("org.slf4j:slf4j-simple:1.7.36")
 }
 
 testing {
@@ -41,4 +63,8 @@ java {
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+}
+
+tasks.named<JavaExec>("run") {
+    workingDir = rootProject.projectDir
 }
