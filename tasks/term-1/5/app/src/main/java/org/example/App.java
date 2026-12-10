@@ -43,6 +43,7 @@ public final class App {
         if (!Files.isRegularFile(input)) {
             throw new IllegalArgumentException("Input file does not exist: " + input);
         }
+        validateDistinctPaths(input, output);
 
         Path outputDirectory = output.toAbsolutePath().getParent();
         if (outputDirectory != null) {
@@ -52,7 +53,7 @@ public final class App {
         EvaluationResult result = processFile(input, output, limit, new SentimentAnalyzer());
         System.out.println("Processed reviews: " + result.processed());
         System.out.println("Correct predictions: " + result.correct());
-        System.out.printf("Accuracy: %.2f%%%n", result.accuracy() * 100);
+        System.out.printf(Locale.ROOT, "Accuracy: %.2f%%%n", result.accuracy() * 100);
         System.out.println("Results: " + output);
     }
 
@@ -65,7 +66,7 @@ public final class App {
         CSVFormat format = CSVFormat.DEFAULT.builder()
                 .setHeader()
                 .setSkipHeaderRecord(true)
-                .build();
+                .get();
 
         int processed = 0;
         int correct = 0;
@@ -103,6 +104,15 @@ public final class App {
         }
 
         return new EvaluationResult(processed, correct);
+    }
+
+    static void validateDistinctPaths(Path input, Path output) throws IOException {
+        Path absoluteInput = input.toAbsolutePath().normalize();
+        Path absoluteOutput = output.toAbsolutePath().normalize();
+        if (absoluteInput.equals(absoluteOutput)
+                || (Files.exists(absoluteOutput) && Files.isSameFile(absoluteInput, absoluteOutput))) {
+            throw new IllegalArgumentException("Input and output paths must be different.");
+        }
     }
 
     private static SentimentAnalyzer.Sentiment parseSentiment(String value) throws IOException {
