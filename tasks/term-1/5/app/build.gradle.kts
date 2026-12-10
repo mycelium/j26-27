@@ -19,6 +19,11 @@ repositories {
 dependencies {
     // This dependency is used by the application.
     implementation(libs.guava)
+
+    // Stanford CoreNLP: the library and its trained models.
+    // The models file is big (about 500 MB), it is downloaded only the first time.
+    implementation("edu.stanford.nlp:stanford-corenlp:4.5.7")
+    implementation("edu.stanford.nlp:stanford-corenlp:4.5.7:models")
 }
 
 testing {
@@ -41,4 +46,7 @@ java {
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+
+    // CoreNLP needs more memory than Java gives by default (6 threads parse at the same time).
+    applicationDefaultJvmArgs = listOf("-Xmx6g")
 }
