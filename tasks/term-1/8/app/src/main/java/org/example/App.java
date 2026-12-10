@@ -3,12 +3,113 @@
  */
 package org.example;
 
+import org.deeplearning4j.datasets.iterator.impl.MnistDataSetIterator;
+import org.deeplearning4j.nn.conf.NeuralNetConfiguration;
+import org.deeplearning4j.nn.conf.inputs.InputType;
+import org.deeplearning4j.nn.conf.layers.*;
+import org.deeplearning4j.nn.multilayer.MultiLayerNetwork;
+import org.nd4j.linalg.activations.Activation;
+import org.nd4j.linalg.api.ndarray.INDArray;
+import org.nd4j.linalg.factory.Nd4j;
+import org.nd4j.linalg.learning.config.Adam;
+import org.nd4j.linalg.lossfunctions.LossFunctions;
+
+import javax.imageio.ImageIO;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.nio.file.Path;
+
 public class App {
+    private static final int EPOCHS = 2;
+    private static final int BLAS_THREADS = Math.min(4, Runtime.getRuntime().availableProcessors());
+    private static final int BATCH_SIZE = 128;
+    private static final int SEED = 42;
+    private static final double LEARNING_RATE = 0.001;
+    private static final int IMAGE_SIZE = 28;
+    private static final int IMAGE_CHANNELS = 1;
+    private static final int KERNEL_SIZE = 5;
+    private static final int FILTERS = 8;
+    private static final int POOL_SIZE = 2;
+    private static final int DENSE_SIZE = 32;
+    private static final int CLASSES = 10;
+    private static final int MAX_PIXEL_VALUE = 255;
+
     public String getGreeting() {
         return "Hello World!";
     }
 
-    public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+    public static void main(String[] args) throws Exception {
+        if (args.length != 1) {
+            throw new IllegalArgumentException("Укажи путь к картинке");
+        }
+        Nd4j.factory().blas().setMaxThreads(BLAS_THREADS);
+        var input = readImage(Path.of(args[0]));
+
+        var train = new MnistDataSetIterator(BATCH_SIZE, true, SEED);
+        var test = new MnistDataSetIterator(BATCH_SIZE, false, SEED);
+
+        // свёртка, уменьшение картинки, обычный слой и выход
+        var config = new NeuralNetConfiguration.Builder()
+                .seed(SEED).updater(new Adam(LEARNING_RATE))
+                .list()
+                .layer(new ConvolutionLayer.Builder(KERNEL_SIZE, KERNEL_SIZE)
+                        .nIn(IMAGE_CHANNELS).nOut(FILTERS).activation(Activation.RELU).build())
+                .layer(new SubsamplingLayer.Builder(SubsamplingLayer.PoolingType.MAX)
+                        .kernelSize(POOL_SIZE, POOL_SIZE).stride(POOL_SIZE, POOL_SIZE).build())
+                .layer(new DenseLayer.Builder().nOut(DENSE_SIZE).activation(Activation.RELU).build())
+                .layer(new OutputLayer.Builder(LossFunctions.LossFunction.NEGATIVELOGLIKELIHOOD)
+                        .nOut(CLASSES).activation(Activation.SOFTMAX).build())
+                .setInputType(InputType.convolutionalFlat(IMAGE_SIZE, IMAGE_SIZE, IMAGE_CHANNELS))
+                .build();
+
+        var model = new MultiLayerNetwork(config);
+        model.init();
+        System.out.println("Начинаем обучение, эпох: " + EPOCHS + ", потоков BLAS: " + BLAS_THREADS);
+        for (int i = 0; i < EPOCHS; i++) {
+            model.fit(train);
+            train.reset();
+            System.out.println("Эпоха " + (i + 1) + " из " + EPOCHS);
+        }
+
+        // проверяем на отдельных 10 000 картинках
+        var evaluation = model.evaluate(test);
+        System.out.printf("Точность: %.2f%%%n", evaluation.accuracy() * 100);
+
+        var output = model.output(input, false);
+        System.out.println("Цифра: " + output.argMax(1).getInt(0));
+        train.close();
+        test.close();
+    }
+
+    private static INDArray readImage(Path path) throws Exception {
+        var source = ImageIO.read(path.toFile());
+        if (source == null) {
+            throw new IllegalArgumentException("Не удалось прочитать картинку");
+        }
+
+        // делаем серую картинку нужного размера
+        var image = new BufferedImage(IMAGE_SIZE, IMAGE_SIZE, BufferedImage.TYPE_BYTE_GRAY);
+        var g = image.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, IMAGE_SIZE, IMAGE_SIZE);
+        g.drawImage(source, 0, 0, IMAGE_SIZE, IMAGE_SIZE, null);
+        g.dispose();
+
+        var pixels = image.getRaster();
+        int lastPixel = IMAGE_SIZE - 1;
+        int background = (pixels.getSample(0, 0, 0) + pixels.getSample(lastPixel, 0, 0)
+                + pixels.getSample(0, lastPixel, 0) + pixels.getSample(lastPixel, lastPixel, 0)) / 4;
+        float[][] input = new float[1][IMAGE_SIZE * IMAGE_SIZE];
+        for (int y = 0; y < IMAGE_SIZE; y++) {
+            for (int x = 0; x < IMAGE_SIZE; x++) {
+                int value = pixels.getSample(x, y, 0);
+                // у MNIST цифра светлая, а фон чёрный
+                if (background > MAX_PIXEL_VALUE / 2) {
+                    value = MAX_PIXEL_VALUE - value;
+                }
+                input[0][y * IMAGE_SIZE + x] = (float) value / MAX_PIXEL_VALUE;
+            }
+        }
+        return Nd4j.create(input);
     }
 }
