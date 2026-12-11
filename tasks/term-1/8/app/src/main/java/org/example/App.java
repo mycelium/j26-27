@@ -55,6 +55,22 @@ public class App {
         return model;
     }
 
+    static void train(MultiLayerNetwork model, int passes) throws IOException{
+        if (passes < 1){
+            throw new IllegalArgumentException("Количество проходов обучения должно быть положительным");
+        }
+        DataSetIterator training = loadMnist(true);
+        for (int pass = 1; pass <= passes; pass++){
+            training.reset();
+            model.fit(training);
+            System.out.printf("Проход обучения %d из %d завершён%n", pass, passes);
+        }
+    }
+
+    static double evaluateAccuracy(MultiLayerNetwork model) throws IOException{
+        return model.evaluate(loadMnist(false)).accuracy();
+    }
+
     public String getGreeting() {
         return "Hello World!";
     }
