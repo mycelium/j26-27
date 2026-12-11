@@ -21,6 +21,7 @@ dependencies {
     implementation("org.deeplearning4j:deeplearning4j-nn:$dl4jVersion")
     implementation("org.deeplearning4j:deeplearning4j-datasets:$dl4jVersion")
     implementation("org.nd4j:nd4j-native:$dl4jVersion")
+    runtimeOnly("org.slf4j:slf4j-nop:1.7.36")
 
     val appleSilicon = System.getProperty("os.name").startsWith("Mac") &&
             System.getProperty("os.arch") in listOf("aarch64", "arm64")
@@ -52,4 +53,8 @@ java {
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+}
+
+tasks.named<JavaExec>("run") {
+    workingDir = rootProject.projectDir
 }

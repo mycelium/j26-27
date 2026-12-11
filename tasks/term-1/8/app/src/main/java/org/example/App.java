@@ -27,6 +27,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
+import java.util.Locale;
 import javax.imageio.ImageIO;
 
 public class App {
@@ -116,7 +117,13 @@ public class App {
         return "Hello World!";
     }
 
-    public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+    public static void main(String[] args) throws IOException{
+        if (args.length != 1){
+            throw new IllegalArgumentException("Укажите путь к одной картинке");
+        }
+        MultiLayerNetwork model = createModel();
+        train(model, 3);
+        System.out.printf(Locale.ROOT, "Точность: %.2f%%%n", evaluateAccuracy(model) * 100);
+        System.out.println(predict(model, Path.of(args[0])));
     }
 }
