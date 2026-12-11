@@ -124,6 +124,6 @@ public class App {
         MultiLayerNetwork model = createModel();
         train(model, 3);
         System.out.printf(Locale.ROOT, "Точность: %.2f%%%n", evaluateAccuracy(model) * 100);
-        System.out.println(predict(model, Path.of(args[0])));
+        System.out.println("Число с картинки: " + predict(model, Path.of(args[0])));
     }
 }
