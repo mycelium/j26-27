@@ -3,7 +3,19 @@
  */
 package org.example;
 
+import org.deeplearning4j.datasets.iterator.impl.MnistDataSetIterator;
+import org.nd4j.linalg.dataset.api.iterator.DataSetIterator;
+
+import java.io.IOException;
+
 public class App {
+    private static final int SEED = 123;
+    private static final int BATCH_SIZE = 64;
+
+    static DataSetIterator loadMnist(boolean training) throws IOException{ // Выбирает обучающую или тестовую часть MNIST
+        return new MnistDataSetIterator(BATCH_SIZE, training, SEED);
+    }
+
     public String getGreeting() {
         return "Hello World!";
     }
