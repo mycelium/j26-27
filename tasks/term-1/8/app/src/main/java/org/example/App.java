@@ -16,10 +16,18 @@ import org.deeplearning4j.nn.multilayer.MultiLayerNetwork;
 import org.deeplearning4j.nn.weights.WeightInit;
 import org.nd4j.linalg.activations.Activation;
 import org.nd4j.linalg.dataset.api.iterator.DataSetIterator;
+import org.nd4j.linalg.api.ndarray.INDArray;
+import org.nd4j.linalg.factory.Nd4j;
 import org.nd4j.linalg.learning.config.Adam;
 import org.nd4j.linalg.lossfunctions.LossFunctions;
 
 import java.io.IOException;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.nio.file.Path;
+import javax.imageio.ImageIO;
 
 public class App {
     private static final int SEED = 123;
@@ -69,6 +77,39 @@ public class App {
 
     static double evaluateAccuracy(MultiLayerNetwork model) throws IOException{
         return model.evaluate(loadMnist(false)).accuracy();
+    }
+
+    static INDArray readImage(Path path) throws IOException{
+        BufferedImage source = ImageIO.read(path.toFile());
+        if (source == null){
+            throw new IOException("Не удалось прочитать изображение: " + path);
+        }
+
+        BufferedImage image = new BufferedImage(28, 28, BufferedImage.TYPE_BYTE_GRAY);
+        Graphics2D graphics = image.createGraphics();
+        Color background = new Color(source.getRGB(0, 0), true);
+        graphics.setColor(background.getAlpha() < 128 ? Color.WHITE : background);
+        graphics.fillRect(0, 0, 28, 28);
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        double scale = Math.min(28.0 / source.getWidth(), 28.0 / source.getHeight());
+        int width = Math.max(1, (int) Math.round(source.getWidth() * scale));
+        int height = Math.max(1, (int) Math.round(source.getHeight() * scale));
+        graphics.drawImage(source, (28 - width) / 2, (28 - height) / 2, width, height, null);
+        graphics.dispose();
+
+        boolean invert = image.getRaster().getSample(0, 0, 0) > 127;
+        float[] pixels = new float[28 * 28];
+        for (int y = 0; y < 28; y++){
+            for (int x = 0; x < 28; x++){
+                float value = image.getRaster().getSample(x, y, 0) / 255.0f;
+                pixels[y * 28 + x] = invert ? 1 - value : value;
+            }
+        }
+        return Nd4j.create(pixels).reshape(1, 28 * 28);
+    }
+
+    static int predict(MultiLayerNetwork model, Path path) throws IOException{
+        return model.output(readImage(path), false).argMax(1).getInt(0);
     }
 
     public String getGreeting() {
