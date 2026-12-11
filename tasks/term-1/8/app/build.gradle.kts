@@ -17,8 +17,19 @@ repositories {
 }
 
 dependencies {
-    // This dependency is used by the application.
-    implementation(libs.guava)
+    val dl4jVersion = "1.0.0-M2.1"
+    implementation("org.deeplearning4j:deeplearning4j-nn:$dl4jVersion")
+    implementation("org.deeplearning4j:deeplearning4j-datasets:$dl4jVersion")
+    implementation("org.nd4j:nd4j-native:$dl4jVersion")
+
+    val appleSilicon = System.getProperty("os.name").startsWith("Mac") &&
+            System.getProperty("os.arch") in listOf("aarch64", "arm64")
+    if (appleSilicon){
+        runtimeOnly("org.nd4j:nd4j-native:$dl4jVersion:macosx-arm64")
+        runtimeOnly("org.bytedeco:openblas:0.3.19-1.5.7:macosx-arm64")
+    }else{
+        runtimeOnly("org.nd4j:nd4j-native-platform:$dl4jVersion")
+    }
 }
 
 testing {
@@ -34,7 +45,7 @@ testing {
 // Apply a specific Java toolchain to ease working on different environments.
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(23)
+        languageVersion = JavaLanguageVersion.of(21)
     }
 }
 
