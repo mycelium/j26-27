@@ -19,6 +19,25 @@ repositories {
 dependencies {
     // This dependency is used by the application.
     implementation(libs.guava)
+
+    // DeepLearning4J
+    implementation("org.deeplearning4j:deeplearning4j-core:1.0.0-M2.1")
+
+    // MNIST dataset
+    implementation("org.deeplearning4j:deeplearning4j-datasets:1.0.0-M2.1")
+
+    // ND4J Java implementation
+    implementation("org.nd4j:nd4j-native:1.0.0-M2.1")
+
+    // Native library for Apple Silicon (M1/M2/M3/M4/M5)
+    runtimeOnly("org.nd4j:nd4j-native:1.0.0-M2.1:macosx-arm64")
+
+    // OpenBLAS native library for Apple Silicon
+    runtimeOnly("org.bytedeco:openblas:0.3.21-1.5.8:macosx-arm64")
+
+    // JUnit
+    testImplementation("org.junit.jupiter:junit-jupiter:5.12.1")
+    
 }
 
 testing {
