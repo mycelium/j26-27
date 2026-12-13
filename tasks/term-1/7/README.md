@@ -40,7 +40,7 @@ java MatrixMultPar
 
 ## Results
 
-My computer: `availableProcessors()` = 16.
+My computer: ASUS Vivobook M7600QE, AMD Ryzen 7 5800H (8 cores, 16 threads, so `availableProcessors()` = 16), 16 GB RAM (Windows shows 15 GB), Windows, Java 17 (Temurin 17.0.20.1).
 
 ```
 size       1 thread (lab 1)   16 threads   speed-up   same result
@@ -67,10 +67,11 @@ I took one big size (1500x1500) and measured the time with 1, 2, 3, ... up to 32
 | 10 | 158 ms | | 24 | 167 ms |
 | 12 | 127 ms | | 32 | 166 ms |
 
-- Up to about 12 threads the time goes down fast.
+- Up to 8 threads the time goes down fast (708 -> 188 ms), from 8 to 12 threads it goes down slower (188 -> 127 ms).
 - From 12 to 15 threads the time is almost the same (126-129 ms). The best was 13 threads: 126 ms, 5.6 times faster than 1 thread.
 - With 16 and more threads it does not get faster, it gets a bit slower. There are no more free processors, so the threads only wait and switch, and other programs on the computer also use some processors. All threads also read the same second matrix from memory, so memory speed is a limit too.
-- The speed-up is not 16 times. The times jump a little between runs (for example 1 thread was 708 ms here and 917 ms in the first table), and not all the work is parallel: making the matrices and starting the threads is done by one thread.
+- My processor has 8 real cores, and every core can run 2 threads (that is why Java sees 16). Two threads on one core share the same core, so they are not 2 times faster than one. That is why the time goes down fast up to 8 threads (one thread for every core) and slower after that, and why the speed-up is about 6-7 times and not 16.
+- The times jump a little between runs (for example 1 thread was 708 ms here and 917 ms in the first table). Also not all the work is parallel: making the matrices and starting the threads is done by one thread.
 
 I ran the program a second time to check. The best was again 13 threads (113 ms, 1 thread was 795 ms), and with more than 13 threads the time stayed between 117 and 156 ms, so it did not get faster. The exact times are a bit different every run, but the result is the same.
 
