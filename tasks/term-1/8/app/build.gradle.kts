@@ -16,8 +16,14 @@ repositories {
     mavenCentral()
 }
 
+
+val dl4jVersion = "1.0.0-M2.1"
+
 dependencies {
-    // This dependency is used by the application.
+    implementation("org.deeplearning4j:deeplearning4j-core:$dl4jVersion")
+    implementation("org.deeplearning4j:deeplearning4j-datasets:$dl4jVersion")
+    runtimeOnly("org.nd4j:nd4j-native-platform:$dl4jVersion")
+
     implementation(libs.guava)
 }
 
