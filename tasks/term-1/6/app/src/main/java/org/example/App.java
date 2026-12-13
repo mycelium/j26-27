@@ -71,7 +71,6 @@ public class App {
         boolean[] used = new boolean[points.size()];
         String[] neighbors = new String[k];
 
-        // Считаем квадрат расстояния до каждой точки.
         for (int i = 0; i < points.size(); i++) {
             LabeledPoint point = points.get(i);
             double dx = point.x - query.x;
@@ -79,15 +78,12 @@ public class App {
             distances[i] = dx * dx + dy * dy;
         }
 
-        // Каждый раз выбираем ближайшую из оставшихся точек.
         for (int i = 0; i < k; i++) {
             int closest = -1;
 
             for (int j = 0; j < points.size(); j++) {
-                if (!used[j]) {
-                    if (closest == -1 || distances[j] < distances[closest]) {
-                        closest = j;
-                    }
+                if (!used[j] && (closest == -1 || distances[j] < distances[closest])) {
+                    closest = j;
                 }
             }
 
@@ -95,7 +91,6 @@ public class App {
             neighbors[i] = points.get(closest).label;
         }
 
-        // При равном числе голосов побеждает класс ближайшего соседа.
         String winner = neighbors[0];
         int bestVotes = 0;
 
@@ -144,7 +139,7 @@ public class App {
         String label = classify(query, TRAINING_POINTS, K);
         System.out.println("Predicted class: " + label);
 
-        File output = new File("knn.png");
+        File output = new File("app/knn.png");
         savePlot(query, label, output);
         System.out.println("Plot saved to " + output.getAbsolutePath());
     }
@@ -161,61 +156,99 @@ public class App {
 
     private static void savePlot(Point query, String predictedLabel, File output)
             throws IOException {
-        int left = 55;
+        int left = 75;
         int top = 50;
         int size = 440;
-        int padding = 15;
+        int padding = 18;
+        int right = left + size;
+        int bottom = top + size;
 
-        // Один диапазон для обеих осей сохраняет одинаковый масштаб.
-        double min = Math.min(query.x, query.y);
-        double max = Math.max(query.x, query.y);
+        double min = Math.min(0, Math.min(query.x, query.y));
+        double max = Math.max(0, Math.max(query.x, query.y));
 
         for (LabeledPoint point : TRAINING_POINTS) {
             min = Math.min(min, Math.min(point.x, point.y));
             max = Math.max(max, Math.max(point.x, point.y));
         }
 
-        double scale = (size - 2 * padding) / (max - min);
+        double halfMin = min / 2;
+        double halfRange = max / 2 - halfMin;
+        double scale = (size - 2 * padding) / halfRange;
 
-        BufferedImage image = new BufferedImage(720, 540, BufferedImage.TYPE_INT_RGB);
+        BufferedImage image = new BufferedImage(770, 550, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = image.createGraphics();
 
         graphics.setColor(Color.WHITE);
         graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
+        double step = Math.max(2, 2 * Math.ceil(halfRange / 10));
+        int firstTick = (int) Math.ceil(min / step);
+        int lastTick = (int) Math.floor(max / step);
+        String tickFormat = step >= 1_000_000 ? "%.0e" : "%.0f";
 
-        graphics.setColor(Color.BLACK);
-        graphics.drawString("KNN (k = " + K + ")", left, 30);
+        for (int tick = firstTick; tick <= lastTick; tick++) {
+            if (tick == 0) {
+                continue;
+            }
+
+            double value = tick * step;
+            int offset = padding + (int) Math.round((value / 2 - halfMin) * scale);
+            int x = left + offset;
+            int y = bottom - offset;
+
+            graphics.setColor(new Color(230, 230, 230));
+            graphics.drawLine(x, top, x, bottom);
+            graphics.drawLine(left, y, right, y);
+
+            graphics.setColor(Color.DARK_GRAY);
+            String number = String.format(Locale.US, tickFormat, value);
+            int textWidth = graphics.getFontMetrics().stringWidth(number);
+            graphics.drawString(number, x - textWidth / 2, bottom + 18);
+            graphics.drawString(number, left - textWidth - 8, y + 4);
+        }
+
+        graphics.setColor(Color.LIGHT_GRAY);
         graphics.drawRect(left, top, size, size);
-        graphics.drawString("x", left + size + 8, top + size);
-        graphics.drawString("y", left, top - 8);
+
+        int zeroOffset = padding + (int) Math.round(-halfMin * scale);
+        int zeroX = left + zeroOffset;
+        int zeroY = bottom - zeroOffset;
+
+        graphics.setColor(Color.DARK_GRAY);
+        graphics.drawLine(left, zeroY, right, zeroY);
+        graphics.drawLine(zeroX, top, zeroX, bottom);
+        graphics.drawString("0", zeroX + 5, zeroY + 14);
+        graphics.drawString("x", right + 8, zeroY + 4);
+        graphics.drawString("y", zeroX + 5, top - 8);
+        graphics.drawString("KNN (k = " + K + ")", left, 25);
 
         for (LabeledPoint point : TRAINING_POINTS) {
-            int px = left + padding + (int) Math.round((point.x - min) * scale);
-            int py = top + size - padding - (int) Math.round((point.y - min) * scale);
+            int px = left + padding + (int) Math.round((point.x / 2 - halfMin) * scale);
+            int py = bottom - padding - (int) Math.round((point.y / 2 - halfMin) * scale);
 
             graphics.setColor(colorFor(point.label));
             graphics.fillOval(px - 5, py - 5, 10, 10);
         }
 
-        int queryX = left + padding + (int) Math.round((query.x - min) * scale);
-        int queryY = top + size - padding - (int) Math.round((query.y - min) * scale);
+        int queryX = left + padding + (int) Math.round((query.x / 2 - halfMin) * scale);
+        int queryY = bottom - padding - (int) Math.round((query.y / 2 - halfMin) * scale);
 
         graphics.setColor(Color.BLACK);
         graphics.drawLine(queryX - 7, queryY, queryX + 7, queryY);
         graphics.drawLine(queryX, queryY - 7, queryX, queryY + 7);
 
         String[] labels = {"Blue", "Green", "Orange"};
+        int legendX = right + 32;
         int legendY = top + 20;
 
         for (String label : labels) {
             graphics.setColor(colorFor(label));
-            graphics.fillOval(520, legendY - 8, 10, 10);
+            graphics.fillOval(legendX, legendY - 8, 10, 10);
             graphics.setColor(Color.BLACK);
-            graphics.drawString(label, 538, legendY);
+            graphics.drawString(label, legendX + 18, legendY);
             legendY += 24;
         }
 
-        graphics.drawString("+ Input point: " + predictedLabel, 520, legendY);
+        graphics.drawString("+ Input point: " + predictedLabel, legendX, legendY);
         graphics.dispose();
         ImageIO.write(image, "png", output);
     }
