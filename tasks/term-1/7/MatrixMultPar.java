@@ -80,6 +80,39 @@ public class MatrixMultPar {
 		return resultMatrix;
 	}
 
+	private static double[][] multiplyParallelCyclePermutation(double[][] firstMatrix, double[][] secondMatrix) {
+		if (firstMatrix == null || secondMatrix == null || firstMatrix.length == 0 || secondMatrix.length == 0) {
+			throw new IllegalArgumentException("Matrix is empty");
+		}
+
+		if (firstMatrix[0].length != secondMatrix.length) {
+			throw new IllegalArgumentException("The matrices cannot be multiplied. The number of columns in the first matrix must match the number of rows in the second matrix");
+		}
+
+		double[][] resultMatrix = new double[firstMatrix.length][secondMatrix[0].length];
+		int workerCount = Math.min(firstMatrix.length, Runtime.getRuntime().availableProcessors());
+		CompletableFuture<?>[] tasks = new CompletableFuture<?>[workerCount];
+
+		for (int worker = 0; worker < workerCount; worker++) {
+			int startRow = (int) ((long) firstMatrix.length * worker / workerCount);
+			int endRow = (int) ((long) firstMatrix.length * (worker + 1) / workerCount);
+
+			tasks[worker] = CompletableFuture.runAsync(() -> {
+				for (int i = startRow; i < endRow; i++) {
+					for (int k = 0; k < firstMatrix[0].length; k++) {
+						double tempVal = firstMatrix[i][k];
+						for (int j = 0; j < secondMatrix[0].length; j++) {
+							resultMatrix[i][j] += tempVal * secondMatrix[k][j];
+						}
+					}
+				}
+			});
+		}
+
+		CompletableFuture.allOf(tasks).join();
+		return resultMatrix;
+	}
+
 
 	private static void fillMatrixWithRandomValues(double[][] matrix, int minValue, int maxValue) {
 		if (matrix == null || matrix.length == 0) {
@@ -142,6 +175,17 @@ public class MatrixMultPar {
 			endTime = System.currentTimeMillis();
 			durationMultiply = endTime - startTime;
 			System.out.println("Average execution time for 'multiplyParallel': " + durationMultiply / numberOfTestRuns + "ms");
+
+			System.out.println();
+
+			System.out.println("Running algorithm 'multiplyParallelCyclePermutation' " + numberOfTestRuns + " times");
+			startTime = System.currentTimeMillis();
+			for (int run = 0; run < numberOfTestRuns; run++) {
+				double[][] resultMatrix = multiplyParallelCyclePermutation(firstMatrix, secondMatrix);
+			}
+			endTime = System.currentTimeMillis();
+			durationMultiply = endTime - startTime;
+			System.out.println("Average execution time for 'multiplyParallelCyclePermutation': " + durationMultiply / numberOfTestRuns + "ms");
 
 		} catch (IllegalArgumentException e) {
 			System.out.println("Error when working with matrices: " + e.getMessage());
