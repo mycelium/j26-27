@@ -7,7 +7,6 @@ import java.util.Random;
 import java.util.function.Supplier;
 
 public class MatrixMult {
-    private static final int PREFERRED_THREADS = 20;
 
     private static void checkSizes(double[][] firstMatrix, double[][] secondMatrix) {
         int firstColumns = columnCount(firstMatrix);
@@ -31,39 +30,6 @@ public class MatrixMult {
         return columns;
     }
 
-    public static double[][] multiply(double[][] firstMatrix, double[][] secondMatrix) {
-        checkSizes(firstMatrix, secondMatrix);
-
-        int rows = firstMatrix.length;
-        int columns = secondMatrix[0].length;
-        int commonSize = firstMatrix[0].length;
-
-        double[][] result = new double[rows][columns];
-
-        for (int i = 0; i < rows; i++) {
-            for (int j = 0; j < columns; j++) {
-                double sum = 0;
-                for (int k = 0; k < commonSize; k++) {
-                    sum += firstMatrix[i][k] * secondMatrix[k][j];
-                }
-                result[i][j] = sum;
-            }
-        }
-
-        return result;
-    }
-
-    public static double[][] multiplyReordered(double[][] firstMatrix, double[][] secondMatrix) {
-        checkSizes(firstMatrix, secondMatrix);
-        double[][] result = new double[firstMatrix.length][secondMatrix[0].length];
-        multiplyRows(firstMatrix, secondMatrix, result, 0, firstMatrix.length);
-        return result;
-    }
-
-    public static double[][] multiplyParallel(double[][] firstMatrix, double[][] secondMatrix) {
-        return multiplyParallel(firstMatrix, secondMatrix,
-                Math.min(PREFERRED_THREADS, Runtime.getRuntime().availableProcessors()));
-    }
 
     public static double[][] multiplyParallel(
             double[][] firstMatrix, double[][] secondMatrix, int threadCount) {
@@ -77,9 +43,7 @@ public class MatrixMult {
         int workers = Math.min(rows, threadCount);
         Thread[] threads = new Thread[workers];
 
-        // Делим строки на диапазоны [from, to), которые не пересекаются.
         for (int i = 0; i < workers; i++) {
-            // Считаем произведение в long, чтобы избежать переполнения int.
             int from = (int) ((long) i * rows / workers);
             int to = (int) ((long) (i + 1) * rows / workers);
             threads[i] = new Thread(
@@ -87,7 +51,6 @@ public class MatrixMult {
                     "matrix-worker-" + i);
         }
 
-        // Сначала запускаем все потоки, чтобы они могли работать одновременно.
         int started = 0;
         try {
             for (Thread thread : threads) {
@@ -95,7 +58,6 @@ public class MatrixMult {
                 started++;
             }
         } finally {
-            // Ждём завершения всех запущенных потоков, даже если вызывающий поток прервали.
             boolean interrupted = false;
             for (int i = 0; i < started; i++) {
                 while (true) {
@@ -107,7 +69,6 @@ public class MatrixMult {
                     }
                 }
             }
-            // Восстанавливаем флаг прерывания перед возвратом результата.
             if (interrupted) {
                 Thread.currentThread().interrupt();
             }
@@ -115,7 +76,6 @@ public class MatrixMult {
         return result;
     }
 
-    // Каждый поток записывает только в свои строки. Входные матрицы он читает.
     private static void multiplyRows(
             double[][] firstMatrix, double[][] secondMatrix, double[][] result, int from, int to) {
         int commonSize = secondMatrix.length;
@@ -189,12 +149,6 @@ public class MatrixMult {
     private record Case(String label, int threads, Supplier<double[][]> multiply) {}
 
     public static void main(String[] args) {
-        double[][] a = {{1, 2, 3}, {4, 5, 6}, {-1, 0, 2}};
-        double[][] b = {{7, 8}, {9, 10}, {11, 12}};
-        double[][] expected = {{58, 64}, {139, 154}, {15, 16}};
-        check(expected, MatrixMult.multiplyParallel(a, b));
-        check(expected, MatrixMult.multiplyParallel(a, b, 2));
-        check(expected, MatrixMult.multiplyParallel(a, b, 8));
 
         if (args.length == 0) {
             benchmark(1000);
@@ -231,7 +185,6 @@ public class MatrixMult {
                     () -> MatrixMult.multiplyParallel(first, second, workers)));
         }
 
-        // Прогрев JVM перед замерами.
         for (int warmup = 0; warmup < 2; warmup++) {
             for (Case test : cases) {
                 check(expected, test.multiply().get());
@@ -244,7 +197,6 @@ public class MatrixMult {
         for (int i = 0; i < cases.size(); i++) {
             order.add(i);
         }
-        // Меняем порядок вариантов в каждом раунде.
         for (int run = 0; run < RUNS; run++) {
             Collections.shuffle(order, random);
             for (int index : order) {
@@ -252,7 +204,7 @@ public class MatrixMult {
                 long start = System.nanoTime();
                 double[][] actual = test.multiply().get();
                 samples[index][run] = (System.nanoTime() - start) / 1_000_000.0;
-                check(expected, actual); // Проверка уже за пределами замера.
+                check(expected, actual); 
             }
         }
 
