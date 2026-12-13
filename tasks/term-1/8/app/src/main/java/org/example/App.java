@@ -1,6 +1,7 @@
 package org.example;
 
 import java.io.IOException;
+import java.nio.file.Path;
 
 public class App {
     private static final int DEFAULT_EPOCHS = 3;
@@ -12,7 +13,7 @@ public class App {
         }
         try {
             if (args.length == 0) {
-                throw new IllegalArgumentException("Choose a command.");
+                throw new IllegalArgumentException("Choose a command or provide an image path.");
             }
             switch (args[0]) {
                 case "train" -> {
@@ -31,7 +32,18 @@ public class App {
                     }
                     MnistModel.evaluate();
                 }
-                default -> throw new IllegalArgumentException("Unknown command: " + args[0]);
+                case "predict" -> {
+                    if (args.length != 2) {
+                        throw new IllegalArgumentException("Expected predict <image>.");
+                    }
+                    printPrediction(args[1], false);
+                }
+                default -> {
+                    if (args.length != 1 || args[0].startsWith("-")) {
+                        throw new IllegalArgumentException("Unknown command: " + args[0]);
+                    }
+                    printPrediction(args[0], true);
+                }
             }
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
@@ -43,7 +55,12 @@ public class App {
         }
     }
 
+    private static void printPrediction(String path, boolean trainIfMissing) throws IOException {
+        int digit = MnistModel.predict(Path.of(path), trainIfMissing ? DEFAULT_EPOCHS : 0);
+        System.out.println("Predicted digit: " + digit);
+    }
+
     private static void printUsage() {
-        System.err.println("Usage: train [epochs] | evaluate");
+        System.err.println("Usage: train [epochs] | evaluate | predict <image> | <image>");
     }
 }
