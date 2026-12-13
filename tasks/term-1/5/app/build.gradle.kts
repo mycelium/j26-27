@@ -40,7 +40,9 @@ java {
     }
 }
 
+group = "boris.task5"
+
 application {
     // Define the main class for the application.
-    mainClass = "org.example.App" 
+    mainClass = "boris.task5.App" 
 }
