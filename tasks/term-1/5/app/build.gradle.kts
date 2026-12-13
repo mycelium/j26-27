@@ -24,6 +24,9 @@ dependencies {
     // The models file is big (about 500 MB), it is downloaded only the first time.
     implementation("edu.stanford.nlp:stanford-corenlp:4.5.7")
     implementation("edu.stanford.nlp:stanford-corenlp:4.5.7:models")
+
+    // Apache Commons CSV: reads the csv file of the dataset
+    implementation("org.apache.commons:commons-csv:1.12.0")
 }
 
 testing {
@@ -47,6 +50,6 @@ application {
     // Define the main class for the application.
     mainClass = "org.example.App"
 
-    // CoreNLP needs more memory than Java gives by default (6 threads parse at the same time).
-    applicationDefaultJvmArgs = listOf("-Xmx6g")
+    // CoreNLP needs more memory than Java gives by default
+    applicationDefaultJvmArgs = listOf("-Xmx4g")
 }
