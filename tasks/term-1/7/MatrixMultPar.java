@@ -1,3 +1,4 @@
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class MatrixMultPar {
@@ -48,21 +49,35 @@ public class MatrixMultPar {
 	}
 
 	private static double[][] multiplyParallel(double[][] firstMatrix, double[][] secondMatrix) {
-		if (firstMatrix.length != secondMatrix[0].length) {
-			throw new IllegalArgumentException("Matrix lengths do not match");
+		if (firstMatrix == null || secondMatrix == null || firstMatrix.length == 0 || secondMatrix.length == 0) {
+			throw new IllegalArgumentException("Matrix is empty");
 		}
 
-		double[][] result = new double[firstMatrix.length][secondMatrix[0].length];
+		if (firstMatrix[0].length != secondMatrix.length) {
+			throw new IllegalArgumentException("The matrices cannot be multiplied. The number of columns in the first matrix must match the number of rows in the second matrix");
+		}
 
-		for (int i = 0; i < firstMatrix.length; i++) {
-			for (int j = 0; j < secondMatrix[0].length; j++) {
-				for (int k = 0; k < secondMatrix.length; k++) {
-					result[i][j] += firstMatrix[i][k] * secondMatrix[k][j];
+		double[][] resultMatrix = new double[firstMatrix.length][secondMatrix[0].length];
+		int workerCount = Math.min(firstMatrix.length, Runtime.getRuntime().availableProcessors());
+		CompletableFuture<?>[] tasks = new CompletableFuture<?>[workerCount];
+
+		for (int worker = 0; worker < workerCount; worker++) {
+			int startRow = (int) ((long) firstMatrix.length * worker / workerCount);
+			int endRow = (int) ((long) firstMatrix.length * (worker + 1) / workerCount);
+
+			tasks[worker] = CompletableFuture.runAsync(() -> {
+				for (int i = startRow; i < endRow; i++) {
+					for (int j = 0; j < secondMatrix[0].length; j++) {
+						for (int k = 0; k < firstMatrix[0].length; k++) {
+							resultMatrix[i][j] += firstMatrix[i][k] * secondMatrix[k][j];
+						}
+					}
 				}
-			}
+			});
 		}
 
-		return result;
+		CompletableFuture.allOf(tasks).join();
+		return resultMatrix;
 	}
 
 
@@ -95,6 +110,8 @@ public class MatrixMultPar {
 			double[][] secondMatrix = new double[rowSecondMatrix][columnSecondMatrix];
 			fillMatrixWithRandomValues(secondMatrix, minValueForFillingMatrixWithRandomValues, maxValueForFillingMatrixWithRandomValues);
 
+			System.out.println();
+
 			System.out.println("Running algorithm 'multiply' " + numberOfTestRuns + " times");
 			long startTime = System.currentTimeMillis();
 			for (int run = 0; run < numberOfTestRuns; run++) {
@@ -114,6 +131,18 @@ public class MatrixMultPar {
 			endTime = System.currentTimeMillis();
 			durationMultiply = endTime - startTime;
 			System.out.println("Average execution time for 'multiplyCyclePermutation': " + durationMultiply / numberOfTestRuns + "ms");
+
+			System.out.println();
+
+			System.out.println("Running algorithm 'multiplyParallel' " + numberOfTestRuns + " times");
+			startTime = System.currentTimeMillis();
+			for (int run = 0; run < numberOfTestRuns; run++) {
+				double[][] resultMatrix = multiplyParallel(firstMatrix, secondMatrix);
+			}
+			endTime = System.currentTimeMillis();
+			durationMultiply = endTime - startTime;
+			System.out.println("Average execution time for 'multiplyParallel': " + durationMultiply / numberOfTestRuns + "ms");
+
 		} catch (IllegalArgumentException e) {
 			System.out.println("Error when working with matrices: " + e.getMessage());
 		} catch (Exception e) {
