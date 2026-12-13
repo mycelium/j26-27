@@ -6,9 +6,7 @@ import edu.stanford.nlp.pipeline.StanfordCoreNLP;
 import edu.stanford.nlp.sentiment.SentimentCoreAnnotations;
 import edu.stanford.nlp.util.CoreMap;
 import org.apache.commons.csv.CSVFormat;
-import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVPrinter;
-import org.apache.commons.csv.CSVRecord;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -20,7 +18,8 @@ import java.util.Properties;
 public class App {
     public static void main(String[] args) throws IOException {
         if (args.length < 1 || args.length > 3) {
-            System.err.println("Usage: <dataset.csv> [limit] [output.csv]");
+            System.err.println("Укажите путь к CSV-файлу с отзывами.");
+            System.err.println("Пример запуска: imdb.csv 20 result.csv");
             return;
         }
 
@@ -30,7 +29,7 @@ public class App {
 
         if (input.toAbsolutePath().normalize().equals(output.toAbsolutePath().normalize())
                 || (Files.exists(output) && Files.isSameFile(input, output))) {
-            throw new IllegalArgumentException("Input and output must be different files.");
+            throw new IllegalArgumentException("Для результата укажите другой файл.");
         }
 
         CSVFormat inputFormat = CSVFormat.DEFAULT.builder()
@@ -39,34 +38,37 @@ public class App {
                 .build();
 
         int processed = 0;
-        try (CSVParser reader = inputFormat.parse(Files.newBufferedReader(input))) {
-            if (!reader.getHeaderMap().containsKey("review")) {
-                throw new IllegalArgumentException("The input CSV must have a review column.");
+
+        try (var reader = Files.newBufferedReader(input);
+             var parser = inputFormat.parse(reader)) {
+            var headers = parser.getHeaderMap();
+            if (!headers.containsKey("review")) {
+                throw new IllegalArgumentException("В CSV-файле должна быть колонка review.");
             }
 
-            boolean hasExpected = reader.getHeaderMap().containsKey("sentiment");
+            boolean hasExpected = headers.containsKey("sentiment");
             SentimentAnalyzer analyzer = new SentimentAnalyzer();
 
-            try (CSVPrinter writer = new CSVPrinter(
-                    Files.newBufferedWriter(output), CSVFormat.DEFAULT)) {
-                writer.printRecord("review", "predicted", "expected");
+            try (var writer = Files.newBufferedWriter(output);
+                 var printer = new CSVPrinter(writer, CSVFormat.DEFAULT)) {
+                printer.printRecord("review", "predicted", "expected");
 
-                var records = reader.iterator();
+                var records = parser.iterator();
                 while (processed < limit && records.hasNext()) {
-                    CSVRecord record = records.next();
+                    var record = records.next();
                     String review = record.get("review");
                     String text = review.replaceAll("<br\\s*/?>", " ");
                     Sentiment predicted = analyzer.analyze(text);
                     String expected = hasExpected ? record.get("sentiment") : "";
 
-                    writer.printRecord(review, predicted.label(), expected);
+                    printer.printRecord(review, predicted.label(), expected);
                     processed++;
                 }
             }
         }
 
-        System.out.printf("Processed %d reviews. Output: %s%n",
-                processed, output.toAbsolutePath());
+        System.out.println("Обработано отзывов: " + processed);
+        System.out.println("Результат сохранён в файл: " + output.toAbsolutePath());
     }
 }
 
@@ -86,6 +88,7 @@ class SentimentAnalyzer {
 
         List<CoreMap> sentences = pipeline.process(review)
                 .get(CoreAnnotations.SentencesAnnotation.class);
+
         if (sentences.isEmpty()) {
             return Sentiment.NEUTRAL;
         }
