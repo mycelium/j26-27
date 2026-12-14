@@ -17,8 +17,10 @@ repositories {
 }
 
 dependencies {
-    // This dependency is used by the application.
-    implementation(libs.guava)
+    val coreNlpVersion = "4.5.10"
+    implementation("edu.stanford.nlp:stanford-corenlp:$coreNlpVersion")
+    runtimeOnly("edu.stanford.nlp:stanford-corenlp:$coreNlpVersion:models")
+    implementation("org.apache.commons:commons-csv:1.14.1")
 }
 
 testing {
@@ -40,5 +42,5 @@ java {
 
 application {
     // Define the main class for the application.
-    mainClass = "org.example.App"
+    mainClass = "starkova.sentiment.App"
 }

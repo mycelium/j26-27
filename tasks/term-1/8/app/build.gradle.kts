@@ -17,8 +17,18 @@ repositories {
 }
 
 dependencies {
-    // This dependency is used by the application.
-    implementation(libs.guava)
+    val dl4jVersion = "1.0.0-M2.1"
+    val cpuPlatform = if (System.getProperty("os.name").startsWith("Windows")) {
+        "windows-x86_64"
+    } else {
+        "linux-x86_64"
+    }
+    implementation("org.deeplearning4j:deeplearning4j-nn:$dl4jVersion")
+    runtimeOnly("org.nd4j:nd4j-native:$dl4jVersion")
+    runtimeOnly("org.nd4j:nd4j-native:$dl4jVersion:$cpuPlatform")
+    runtimeOnly("org.bytedeco:javacpp:1.5.7:$cpuPlatform")
+    runtimeOnly("org.bytedeco:openblas:0.3.19-1.5.7")
+    runtimeOnly("org.bytedeco:openblas:0.3.19-1.5.7:$cpuPlatform")
 }
 
 testing {
@@ -40,5 +50,5 @@ java {
 
 application {
     // Define the main class for the application.
-    mainClass = "org.example.App"
+    mainClass = "starkova.mnist.App"
 }
