@@ -1,4 +1,4 @@
-##7. Java: Parallel matrix multiplication
+## 7. Java: Parallel matrix multiplication
 Постановка задачи:
 - реализовать функцию public static double[][] multiplyParallel(double[][] firstMatrix, double[][] secondMatrix);
 - Реализация должна использовать многопоточность
