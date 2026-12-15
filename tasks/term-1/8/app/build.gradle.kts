@@ -19,6 +19,11 @@ repositories {
 dependencies {
     // This dependency is used by the application.
     implementation(libs.guava)
+
+    // DeepLearning4j: the neural network and the MNIST dataset
+    implementation("org.deeplearning4j:deeplearning4j-core:1.0.0-M2.1")
+    // ND4J: the math for DL4J, with the native code for Windows, Linux and macOS
+    implementation("org.nd4j:nd4j-native-platform:1.0.0-M2.1")
 }
 
 testing {
@@ -41,4 +46,5 @@ java {
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+    applicationDefaultJvmArgs = listOf("-Xmx4g")
 }
