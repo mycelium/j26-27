@@ -17,8 +17,21 @@ repositories {
 }
 
 dependencies {
-    // This dependency is used by the application.
-    implementation(libs.guava)
+    val version = "1.0.0-M2.1"
+    implementation("org.deeplearning4j:deeplearning4j-nn:$version")
+    implementation("org.deeplearning4j:deeplearning4j-datasets:$version") {
+        exclude(group = "org.datavec", module = "datavec-data-image")
+    }
+
+    val os = when {
+        System.getProperty("os.name").startsWith("Mac") -> "macosx"
+        System.getProperty("os.name").startsWith("Windows") -> "windows"
+        else -> "linux"
+    }
+    val arch = if (System.getProperty("os.arch") == "aarch64") "arm64" else "x86_64"
+    runtimeOnly("org.nd4j:nd4j-native:$version")
+    runtimeOnly("org.nd4j:nd4j-native:$version:$os-$arch")
+    runtimeOnly("org.bytedeco:openblas:0.3.21-1.5.8:$os-$arch")
 }
 
 testing {
@@ -40,5 +53,5 @@ java {
 
 application {
     // Define the main class for the application.
-    mainClass = "org.example.App"
+    mainClass = "spbpu.konotopov.App"
 }
