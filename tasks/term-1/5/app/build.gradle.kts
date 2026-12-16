@@ -17,9 +17,18 @@ repositories {
 }
 
 dependencies {
-    // This dependency is used by the application.
-    implementation(libs.guava)
+    implementation("edu.stanford.nlp:stanford-corenlp:4.5.7")
+    implementation("edu.stanford.nlp:stanford-corenlp:4.5.7:models")
+    implementation("com.opencsv:opencsv:5.9")
 }
+
+
+application {
+    // Укажите ваш реальный пакет и класс (например, "org.example.App" или "com.example.SentimentAnalyzer")
+    mainClass ="org.example.App"
+}
+
+
 
 testing {
     suites {
@@ -38,7 +47,3 @@ java {
     }
 }
 
-application {
-    // Define the main class for the application.
-    mainClass = "org.example.App"
-}
