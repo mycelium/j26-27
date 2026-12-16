@@ -1,5 +1,6 @@
 package org.example;
 import java.util.*;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -7,11 +8,26 @@ import java.nio.file.Path;
 import java.io.BufferedReader;
 
 
+import java.util.regex.Pattern;
+
+import java.io.BufferedWriter;
+import java.util.stream.Collectors;
+
+
+
 public class Analyser {
 
+    private static final Pattern ELLIPSIS = Pattern.compile("\\.{2,}");
+    private static final Pattern GLUED = Pattern.compile("([.!?])(?=\\p{Lu})");
 
-    private List<String> atributes;
+    static final double BOUND = 1.864;   // подобран evaluate по первым 700 отзывам
+    static final double DELTA = 0.2;         // ширина нейтральной полосы
 
+    public static String normalizeText(String text) {
+        text = ELLIPSIS.matcher(text).replaceAll(". ");
+        text = GLUED.matcher(text).replaceAll("$1 ");
+        return text.replaceAll("\\s+", " ").trim();
+    }
     
 
     public static Review parseLine(String line) {
@@ -20,6 +36,8 @@ public class Analyser {
         String review = line.substring(0, ind);
         if(review.startsWith("\"", 0) && review.endsWith("\""))
             review = review.substring(1, review.length() - 1).replace("\"\"", "\"");
+
+        review = normalizeText(review);
         Sentiment sentiment = Sentiment.fromLabel(line.substring(ind+1));
         Review ans = new Review(review, sentiment);
         return ans;
@@ -49,37 +67,47 @@ public class Analyser {
                 Review prod = parseLine(line);
                 ans.add(prod);
             }
-            /* while ((line = reader.readLine()) != null) {
-                Review prod = parseLine(line);
-                ans.add(prod);
-            } */
         
         }
         return ans;
     }
 
-    /* public static List<Pair<Integer, Sentiment>> calc_pairs(SentimentAnalyzer analyzer, List<Review> reviews) {
-        List<Pair<Integer, Sentiment>> ans = new ArrayList<>();
+                
 
-        return ans;
-    } */
+    static void compute(Path dataset, int limit, Path out) throws IOException {
+        List<Review> reviews = parseCSV(dataset, limit);
+        System.out.println("Прочитано отзывов: " + reviews.size());
+        SentimentAnalyzer analyzer = new SentimentAnalyzer();
+        System.out.println("Пайплайн готов");
 
-    public static List<ScoredReview> calc_pairs(
-        SentimentAnalyzer analyzer,
-        List<Review> reviews) {
-
-            List<ScoredReview> result = new ArrayList<>();  // это пары <список оценок, сентимент>
-
-
-            for (int i = 0; i < reviews.size(); i++) {
-                Review review = reviews.get(i);
-                List<Integer> scores = analyzer.sentenceScores(review.text()); // зависит от вашего API
-                ScoredReview el = new ScoredReview(scores, review.mark());
-                result.add(el);
+        long start = System.currentTimeMillis();
+        try (BufferedWriter w = Files.newBufferedWriter(out)) {
+            for (int i = 0; i < reviews.size(); ++i) {
+                Review r = reviews.get(i);
+                List<Integer> scores = analyzer.sentenceScores(r.text());
+                String nums = scores.stream().map(String::valueOf).collect(Collectors.joining(","));
+                w.write(r.mark() + ";" + nums);
+                w.newLine();
+                w.flush();                             
+                if ((i + 1) % 10 == 0) {
+                    System.out.println("Обработано: " + (i + 1) + "/" + reviews.size());
+                }
             }
+        }
+        System.out.println("Время: " + (System.currentTimeMillis() - start) + " мс");
+    }
 
-
-            return result;
+    public static List<ScoredReview> loadScores(Path in) throws IOException {
+        List<ScoredReview> res = new ArrayList<>();
+        for (String line : Files.readAllLines(in)) {
+            String[] parts = line.split(";", -1);
+            List<Integer> scores = new ArrayList<>();
+            if (!parts[1].isEmpty()) {
+                for (String x : parts[1].split(",")) scores.add(Integer.parseInt(x));
+            }
+            res.add(new ScoredReview(scores, Sentiment.fromLabel(parts[0])));
+        }
+        return res;
     }
 
 
@@ -110,7 +138,7 @@ public class Analyser {
             }
         }
 
-        return bestBound;
+        return bestBound;  // лучшая граница
     }
 
 
@@ -125,66 +153,75 @@ public class Analyser {
         return (double)correct / pairs.size();
     }
 
-
-    public static void main(String[] args) {
-        System.out.println("Hello, world!");
-
-        if (args.length < 1) {
-            System.err.println("Использование: <файл> [limit]");
-            System.exit(1);
-        }
-
-        int limit = 10;
-
-        if(args.length > 1){
-            try {
-                limit = Integer.parseInt(args[1]);
-            } catch (NumberFormatException e) {
-                System.err.println("limit должен быть целым числом: " + e.getMessage());
-                System.exit(1);
-            }
-        }
-
-        if (limit <= 0) { System.err.println("limit должен быть положительным числом"); System.exit(1); }
-
-
-
-        try{
-
-            Path path = Path.of(args[0]);
-            List<Review> reviews = parseCSV(path, limit);
-
-            SentimentAnalyzer analyzer = new SentimentAnalyzer();   // создаём ОДИН раз, до цикла
-
-            long start = System.currentTimeMillis();
-            List<ScoredReview> pairs = calc_pairs(analyzer, reviews);
-            long elapsed = System.currentTimeMillis() - start;
-
-            for (int i = 0; i < pairs.size(); ++i){
-                System.out.println(pairs.get(i).scores() + " " + pairs.get(i).expected());
-            }
-
-            System.out.println("Обработано отзывов: " + reviews.size());
-            System.out.println("Время: " + elapsed + " мс");
-
-
-            Double bound = calcBound(pairs);
-            System.out.println("Сходится: " + accuracy(pairs, bound));
-
-
-
-
-
-        } catch (NoSuchFileException e){
-            System.err.println("Файл не найден" + e.getMessage());
-            System.exit(1);
-        } catch (IOException e) {
-            System.err.println("Ошибка чтения" + e.getMessage());
-            System.exit(1);
-        }
-
-
+    public static Sentiment classify(List<Integer> scores, double t, double delta) {
+        if (scores.isEmpty()) return Sentiment.NEUTRAL;   
+        double mean = scores.stream().mapToInt(Integer::intValue).average().orElse(2.0);
+        if (mean < t - delta) return Sentiment.NEGATIVE;
+        if (mean > t + delta) return Sentiment.POSITIVE;
+        return Sentiment.NEUTRAL;
     }
 
+    public static void evaluate(Path scoresFile) throws IOException {
+        List<ScoredReview> all = loadScores(scoresFile);
+        int split = all.size() * 7 / 10;
+        List<ScoredReview> train = all.subList(0, split);
+        List<ScoredReview> test = all.subList(split, all.size());
+
+        double t = calcBound(train);
+        System.out.printf("Порог: %.3f%n", t);
+        System.out.printf("Accuracy на проверке: %.3f%n", accuracy(test, t));
+
+        for (double delta : new double[]{0.1, 0.2, 0.3}) {
+            int neutral = 0, correct = 0, decided = 0;
+            for (ScoredReview s : test) {
+                Sentiment p = classify(s.scores(), t, delta);
+                if (p == Sentiment.NEUTRAL) { neutral++; continue; }
+                decided++;
+                if (p == s.expected()) correct++;
+            }
+            System.out.printf("delta=%.1f: NEUTRAL %d из %d, accuracy на остальных %.3f%n",
+                    delta, neutral, test.size(), decided == 0 ? 0.0 : (double) correct / decided);
+        }
+    }
+
+
+    public static void label(Path dataset, int limit, Path out) throws IOException {
+        List<Review> reviews = new ArrayList<>();
+        reviews = parseCSV(dataset, limit);
+        SentimentAnalyzer analyzer = new SentimentAnalyzer();
+
+        try(BufferedWriter w = Files.newBufferedWriter(out)) {
+            w.write("номер,эталон,оценка");
+            w.newLine();
+            for(int i = 0; i < reviews.size(); ++i){
+                Review r = reviews.get(i);
+                /* ScoredReview r = new ScoredReview();
+                r = reviews.get(i); */
+                Sentiment p = classify(analyzer.sentenceScores(r.text()), BOUND, DELTA);
+                w.write(i+1 + ", " + r.mark() + ", " + p);
+                w.newLine();
+                w.flush();
+                if ((i + 1) % 10 == 0) System.out.println("Обработано: " + (i + 1) + "/" + reviews.size());
+            }
+        }
+    }
+
+    public static void main(String[] args) throws IOException {
+
+        if (args.length >= 4 && args[0].equals("compute")) {
+            compute(Path.of(args[1]), Integer.parseInt(args[2]), Path.of(args[3]) );
+        } else if (args.length >= 2 && args[0].equals("evaluate")) {
+            evaluate(Path.of(args[1]));
+        } else if (args.length >= 4 && args[0].equals("label")) {
+            label(Path.of(args[1]), Integer.parseInt(args[2]), Path.of(args[3]));
+        }
+        else{
+            System.err.println("  compute <датасет> <limit> <файл оценок>");
+            System.err.println("  evaluate <файл оценок>");
+            System.err.println("  label <датасет> <limit> <файл результата>");
+            System.exit(1);
+        }
+
+}
 }
 

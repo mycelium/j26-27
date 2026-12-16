@@ -1,0 +1,5 @@
+Порог: 1.864
+Accuracy на проверке: 0.787
+delta=0.1: NEUTRAL 51 из 300, accuracy на остальных 0.835
+delta=0.2: NEUTRAL 107 из 300, accuracy на остальных 0.902
+delta=0.3: NEUTRAL 143 из 300, accuracy на остальных 0.943
