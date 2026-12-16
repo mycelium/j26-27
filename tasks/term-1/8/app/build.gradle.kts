@@ -19,6 +19,11 @@ repositories {
 dependencies {
     // This dependency is used by the application.
     implementation(libs.guava)
+
+    // DeepLearning4j: слои, сеть, MNIST-итератор
+    implementation("org.deeplearning4j:deeplearning4j-core:1.0.0-M2.1")
+    // ND4J: вычислительный бэкенд (CPU)
+    implementation("org.nd4j:nd4j-native-platform:1.0.0-M2.1")
 }
 
 testing {
@@ -34,11 +39,13 @@ testing {
 // Apply a specific Java toolchain to ease working on different environments.
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(23)
+        languageVersion = JavaLanguageVersion.of(21)
     }
 }
 
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+    // Нейросети нужна память (куча + нативная память ND4J)
+    applicationDefaultJvmArgs = listOf("-Xmx2g")
 }
