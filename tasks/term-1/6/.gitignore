@@ -3,3 +3,7 @@
 
 # Ignore Gradle build output directory
 build
+
+# Track the Gradle Wrapper JAR and ignore generated plots
+!/gradle/wrapper/gradle-wrapper.jar
+knn.png

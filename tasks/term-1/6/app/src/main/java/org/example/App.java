@@ -5,14 +5,17 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import javax.swing.ImageIcon;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.SwingUtilities;
+import javax.imageio.ImageIO;
 
 public class App {
     record Point(double x, double y) {
@@ -46,6 +49,7 @@ public class App {
             throw new IllegalArgumentException("k must be between 1 and " + samples.size() + ".");
         }
 
+        // Sorting an ordered stream is stable, so equal distances keep the sample order.
         List<Sample> neighbors = samples.stream()
                 .sorted(Comparator.comparingDouble(sample -> sample.point().distanceTo(query)))
                 .limit(k)
@@ -111,7 +115,8 @@ public class App {
                 legendY += 25;
             }
             graphics.setColor(Color.BLACK);
-            graphics.drawString("Query: " + label, right + 18, legendY + 5);
+            graphics.drawOval(right + 17, legendY - 5, 12, 12);
+            graphics.drawString("Query: class " + label, right + 35, legendY + 5);
         } finally {
             graphics.dispose();
         }
@@ -136,28 +141,47 @@ public class App {
         return (value / 2 - min / 2) / (max / 2 - min / 2);
     }
 
-    public static void main(String[] args) {
-        if (args.length < 2 || args.length > 3) {
-            System.err.println("Usage: App <x> <y> [k]");
-            return;
-        }
-
+    private static Point parsePoint(String x, String y) {
         try {
-            Point query = new Point(Double.parseDouble(args[0]), Double.parseDouble(args[1]));
-            int k = args.length == 3 ? Integer.parseInt(args[2]) : 3;
+            return new Point(Double.parseDouble(x), Double.parseDouble(y));
+        } catch (NumberFormatException error) {
+            throw new IllegalArgumentException("Coordinates x and y must be finite numbers.");
+        }
+    }
+
+    private static int parseK(String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException error) {
+            throw new IllegalArgumentException("k must be an integer.");
+        }
+    }
+
+    public static void main(String[] args) {
+        try {
+            if (args.length < 2 || args.length > 3) {
+                throw new IllegalArgumentException("Expected 2 or 3 arguments.\nUsage: App <x> <y> [k]");
+            }
+
+            Point query = parsePoint(args[0], args[1]);
+            int k = args.length == 3 ? parseK(args[2]) : 3;
             String label = classify(SAMPLES, query, k);
-            System.out.println(label);
+            Path output = Path.of("knn.png").toAbsolutePath();
             BufferedImage image = plot(query, label);
-            SwingUtilities.invokeLater(() -> {
-                JFrame window = new JFrame("KNN");
-                window.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-                window.add(new JLabel(new ImageIcon(image)));
-                window.pack();
-                window.setLocationRelativeTo(null);
-                window.setVisible(true);
-            });
+            try (OutputStream stream = Files.newOutputStream(output, StandardOpenOption.CREATE,
+                    StandardOpenOption.TRUNCATE_EXISTING, LinkOption.NOFOLLOW_LINKS)) {
+                if (!ImageIO.write(image, "png", stream)) {
+                    throw new IOException("No PNG writer is available.");
+                }
+            }
+            System.out.println(label);
+            System.out.println("PNG: " + output);
         } catch (IllegalArgumentException error) {
-            System.err.println(error.getMessage());
+            System.err.println("Error: " + error.getMessage());
+            System.exit(2);
+        } catch (IOException error) {
+            System.err.println("Error saving knn.png: " + error.getMessage());
+            System.exit(1);
         }
     }
 }
