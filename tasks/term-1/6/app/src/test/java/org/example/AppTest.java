@@ -4,11 +4,46 @@
 package org.example;
 
 import org.junit.Test;
+import java.util.List;
+
 import static org.junit.Assert.*;
 
 public class AppTest {
-    @Test public void appHasAGreeting() {
-        App classUnderTest = new App();
-        assertNotNull("app should have a greeting", classUnderTest.getGreeting());
+
+    @Test
+    public void testClassA() {
+        assertEquals(Label.A, App.classify(App.data, 2, 2, 3));
+    }
+
+    @Test
+    public void testClassB() {
+        assertEquals(Label.B, App.classify(App.data, 7.5, 7.5, 3));
+    }
+
+    @Test
+    public void testClassC() {
+        assertEquals(Label.C, App.classify(App.data, 16, 16.5, 3));
+    }
+
+    @Test
+    public void testNearestNeighbor() {
+        List<Point> points = List.of(
+                new Point(1, 0, Label.B),
+                new Point(2, 0, Label.A),
+                new Point(3, 0, Label.A)
+        );
+
+        assertEquals(Label.B, App.classify(points, 0, 0, 1));
+    }
+
+    @Test
+    public void testMajorityVote() {
+        List<Point> points = List.of(
+                new Point(1, 0, Label.B),
+                new Point(2, 0, Label.A),
+                new Point(3, 0, Label.A)
+        );
+
+        assertEquals(Label.A, App.classify(points, 0, 0, 3));
     }
 }
