@@ -19,6 +19,7 @@ repositories {
 dependencies {
     // This dependency is used by the application.
     implementation(libs.guava)
+    implementation("org.apache.commons:commons-csv:1.14.1")
     
     // CoreNLP dependencies
     implementation("edu.stanford.nlp:stanford-corenlp:4.5.6")
