@@ -1,8 +1,7 @@
 package recfun
-import common._
 
 object Main {
-  def main(args: Array[String]) {
+  def main(args: Array[String]): Unit = {
     println("Pascal's Triangle")
     for (row <- 0 to 10) {
       for (col <- 0 to row)
@@ -51,9 +50,19 @@ object Main {
    * Exercise 3 Counting Change
    */
   def countChange(money: Int, coins: List[Int]): Int = {
-    if (money == 0) 1
-    else if (money < 0 || coins.isEmpty) 0
-    else countChange(money - coins.head, coins) + countChange(money, coins.tail)
+    require(coins.forall(_ > 0), "Coin denominations must be positive")
+
+    def count(remaining: Int, denominations: List[Int]): Int = {
+      if (remaining == 0) 1
+      else if (remaining < 0) 0
+      else denominations match {
+        case Nil => 0
+        case coin :: tail =>
+          count(remaining - coin, denominations) + count(remaining, tail)
+      }
+    }
+
+    count(money, coins.distinct)
   }
   
   /**
