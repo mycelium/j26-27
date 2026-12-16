@@ -44,3 +44,14 @@ SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further detail
 
 Total: 5, Correct: 2, Accuracy: 40.00%
 ```
+
+# Тесты
+
+* `testClassify()` — корректность перевода числовой оценки (от `0` до `4`) в категории `negative` (`<= 1.5`), `neutral` (`1.5–2.5`) и `positive` (`>= 2.5`), включая граничные значения.
+* `testAnalyze()` — полный цикл анализа через Stanford CoreNLP: определение позитивного и негативного отзывов, а также возврат `neutral` для пустой строки и `null`.
+
+## Запуск
+
+```bash
+./gradlew test
+```
