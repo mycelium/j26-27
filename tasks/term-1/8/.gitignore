@@ -3,3 +3,6 @@
 
 # Ignore Gradle build output directory
 build
+
+# The Gradle Wrapper JAR is required to run gradlew.
+!/gradle/wrapper/gradle-wrapper.jar
