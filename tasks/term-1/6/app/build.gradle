@@ -18,17 +18,11 @@ repositories {
 
 dependencies {
     // This dependency is used by the application.
-    implementation libs.guava
+    testImplementation 'junit:junit:4.13.2'
 }
 
-testing {
-    suites {
-        // Configure the built-in test suite
-        test {
-            // Use JUnit4 test framework
-            useJUnit('4.13.2')
-        }
-    }
+test {
+    useJUnit()
 }
 
 // Apply a specific Java toolchain to ease working on different environments.
