@@ -6,39 +6,36 @@
  * This project uses @Incubating APIs which are subject to change.
  */
 
+
 plugins {
-    // Apply the application plugin to add support for building a CLI application in Java.
     application
 }
 
 repositories {
-    // Use Maven Central for resolving dependencies.
     mavenCentral()
 }
 
 dependencies {
-    // This dependency is used by the application.
-    implementation(libs.guava)
-}
+    val dl4jVersion = "1.0.0-M2.1"
 
-testing {
-    suites {
-        // Configure the built-in test suite
-        val test by getting(JvmTestSuite::class) {
-            // Use JUnit Jupiter test framework
-            useJUnitJupiter("5.12.1")
-        }
-    }
-}
+    implementation("org.deeplearning4j:deeplearning4j-core:$dl4jVersion")
+    implementation("org.nd4j:nd4j-native-platform:$dl4jVersion")
+    implementation("org.slf4j:slf4j-simple:2.0.13")
 
-// Apply a specific Java toolchain to ease working on different environments.
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(23)
-    }
+    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 application {
-    // Define the main class for the application.
-    mainClass = "org.example.App"
+    mainClass.set("org.example.App")
+}
+
+tasks.named<JavaExec>("run") {
+    standardInput = System.`in`
+    jvmArgs("-Xmx4G", "-Dorg.bytedeco.javacpp.maxbytes=4G")
+}
+
+tasks.test {
+    useJUnitPlatform()
+    jvmArgs("-Xmx4G", "-Dorg.bytedeco.javacpp.maxbytes=4G")
 }
