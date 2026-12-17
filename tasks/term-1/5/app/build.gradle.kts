@@ -17,8 +17,14 @@ repositories {
 }
 
 dependencies {
-    // This dependency is used by the application.
     implementation(libs.guava)
+
+    implementation("edu.stanford.nlp:stanford-corenlp:4.6.0")
+    runtimeOnly("edu.stanford.nlp:stanford-corenlp:4.6.0:models")
+    runtimeOnly("edu.stanford.nlp:stanford-corenlp:4.6.0:models-english")
+
+    runtimeOnly("org.slf4j:slf4j-nop:1.7.36")
+    implementation("org.apache.commons:commons-csv:1.14.1")
 }
 
 testing {
