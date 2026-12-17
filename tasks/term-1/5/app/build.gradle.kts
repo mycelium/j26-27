@@ -18,7 +18,10 @@ repositories {
 
 dependencies {
     // This dependency is used by the application.
-    implementation(libs.guava)
+    implementation("edu.stanford.nlp:stanford-corenlp:4.6.0")
+    implementation("edu.stanford.nlp:stanford-corenlp:4.6.0:models")
+    implementation("org.apache.commons:commons-csv:1.14.1")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.12.1")
 }
 
 testing {
