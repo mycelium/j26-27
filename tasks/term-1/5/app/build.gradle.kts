@@ -42,3 +42,13 @@ application {
     // Define the main class for the application.
     mainClass = "org.example.App"
 }
+
+dependencies {
+    implementation("edu.stanford.nlp:stanford-corenlp:4.5.8")
+    runtimeOnly("edu.stanford.nlp:stanford-corenlp:4.5.8:models")
+    implementation("org.apache.commons:commons-csv:1.12.0")
+}
+
+tasks.named<JavaExec>("run") {
+    maxHeapSize = "4g"
+}

@@ -3,12 +3,63 @@
  */
 package org.example;
 
+import edu.stanford.nlp.pipeline.StanfordCoreNLP;
+import edu.stanford.nlp.neural.rnn.RNNCoreAnnotations;
+import edu.stanford.nlp.sentiment.SentimentCoreAnnotations;
+import org.apache.commons.csv.CSVFormat;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+
 public class App {
+    static String classify(StanfordCoreNLP pipeline, String review) {
+        var document = pipeline.processToCoreDocument(review.replaceAll("<br\\s*/?>", " "));
+        int sum = 0;
+        int count = 0;
+        for (var sentence : document.sentences()) {
+            var tree = sentence.coreMap().get(SentimentCoreAnnotations.SentimentAnnotatedTree.class);
+            // CoreNLP uses scores from 0 (very negative) to 4 (very positive).
+            sum += RNNCoreAnnotations.getPredictedClass(tree);
+            count++;
+        }
+        if (count == 0) return "neutral";
+        double average = (double) sum / count;
+        if (average < 1.5) return "negative";
+        if (average > 2.5) return "positive";
+        return "neutral";
+    }
+
+    static void analyze(Path input, int limit) throws IOException {
+        Properties settings = new Properties();
+        settings.setProperty("annotators", "tokenize,ssplit,pos,parse,sentiment");
+        var pipeline = new StanfordCoreNLP(settings);
+        var format = CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true).build();
+        try (var reader = Files.newBufferedReader(input);
+             var records = format.parse(reader)) {
+            for (var record : records) {
+                if (record.getRecordNumber() > limit) break;
+                String label = classify(pipeline, record.get("review"));
+                System.out.println(record.getRecordNumber() + ": " + label);
+            }
+        }
+    }
+
     public String getGreeting() {
         return "Hello World!";
     }
 
     public static void main(String[] args) {
+        if (args.length > 0) {
+            int limit = args.length > 1 ? Integer.parseInt(args[1]) : Integer.MAX_VALUE;
+            try {
+                analyze(Path.of(args[0]), limit);
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+            return;
+        }
+        System.out.println("Usage: App reviews.csv [limit]");
         System.out.println(new App().getGreeting());
     }
 }
