@@ -3,12 +3,85 @@
  */
 package org.example;
 
+import org.deeplearning4j.datasets.iterator.impl.MnistDataSetIterator;
+import org.deeplearning4j.nn.conf.NeuralNetConfiguration;
+import org.deeplearning4j.nn.conf.inputs.InputType;
+import org.deeplearning4j.nn.conf.layers.*;
+import org.deeplearning4j.nn.multilayer.MultiLayerNetwork;
+import org.nd4j.linalg.activations.Activation;
+import org.nd4j.linalg.factory.Nd4j;
+import org.nd4j.linalg.learning.config.Adam;
+import org.nd4j.linalg.lossfunctions.LossFunctions;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+
 public class App {
+    static MultiLayerNetwork train() throws IOException {
+        var config = new NeuralNetConfiguration.Builder()
+                .seed(42)
+                .updater(new Adam(0.001))
+                .list()
+                .layer(new ConvolutionLayer.Builder(5, 5).nOut(16).activation(Activation.RELU).build())
+                .layer(new SubsamplingLayer.Builder(SubsamplingLayer.PoolingType.MAX)
+                        .kernelSize(2, 2).stride(2, 2).build())
+                .layer(new DenseLayer.Builder().nOut(64).activation(Activation.RELU).build())
+                .layer(new OutputLayer.Builder(LossFunctions.LossFunction.NEGATIVELOGLIKELIHOOD)
+                        .nOut(10).activation(Activation.SOFTMAX).build())
+                .setInputType(InputType.convolutionalFlat(28, 28, 1))
+                .build();
+        var model = new MultiLayerNetwork(config);
+        model.init();
+        model.fit(new MnistDataSetIterator(64, true, 42));
+        var test = new MnistDataSetIterator(64, false, 42);
+        System.out.printf("Accuracy: %.2f%%%n", model.evaluate(test).accuracy() * 100);
+        return model;
+    }
+
+    static int predict(MultiLayerNetwork model, File file) throws IOException {
+        BufferedImage image = ImageIO.read(file);
+        if (image == null) throw new IOException("Cannot read " + file);
+        BufferedImage gray = new BufferedImage(28, 28, BufferedImage.TYPE_BYTE_GRAY);
+        var graphics = gray.createGraphics();
+        graphics.drawImage(image, 0, 0, 28, 28, null);
+        graphics.dispose();
+
+        boolean whiteBackground = gray.getRaster().getSample(0, 0, 0) > 127;
+        float[] pixels = new float[28 * 28];
+        for (int y = 0; y < 28; y++) {
+            for (int x = 0; x < 28; x++) {
+                float value = gray.getRaster().getSample(x, y, 0) / 255f;
+                pixels[y * 28 + x] = whiteBackground ? 1 - value : value;
+            }
+        }
+        return model.predict(Nd4j.create(pixels).reshape(1, 784))[0];
+    }
+
     public String getGreeting() {
         return "Hello World!";
     }
 
     public static void main(String[] args) {
+        try {
+            File file = new File("mnist.zip");
+            MultiLayerNetwork model;
+            if (file.exists()) {
+                model = MultiLayerNetwork.load(file, false);
+            } else {
+                model = train();
+                model.save(file, false);
+            }
+            for (String path : args) {
+                System.out.println(path + " -> " + predict(model, new File(path)));
+            }
+            return;
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        /*
         System.out.println(new App().getGreeting());
+        */
     }
 }

@@ -42,3 +42,19 @@ application {
     // Define the main class for the application.
     mainClass = "org.example.App"
 }
+
+dependencies {
+    val version = "1.0.0-M2.1"
+    implementation("org.deeplearning4j:deeplearning4j-nn:$version")
+    implementation("org.deeplearning4j:deeplearning4j-datasets:$version") {
+        exclude(group = "org.datavec", module = "datavec-data-image")
+    }
+    runtimeOnly("org.nd4j:nd4j-native:$version")
+    runtimeOnly("org.nd4j:nd4j-native:$version:windows-x86_64")
+    runtimeOnly("org.bytedeco:openblas:0.3.19-1.5.7:windows-x86_64")
+}
+
+tasks.named<JavaExec>("run") {
+    maxHeapSize = "2g"
+    environment("OMP_NUM_THREADS", "4")
+}
