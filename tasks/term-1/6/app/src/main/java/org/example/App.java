@@ -3,12 +3,93 @@
  */
 package org.example;
 
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
 public class App {
+    record Point(double x, double y, int label) {}
+
+    static int classify(List<Point> points, double x, double y, int k) {
+        if (k < 1 || k > points.size()) throw new IllegalArgumentException("Invalid k");
+        var sorted = new ArrayList<>(points);
+        sorted.sort(Comparator.comparingDouble(p -> Math.hypot(p.x - x, p.y - y)));
+        int[] votes = new int[3];
+        for (int i = 0; i < k; i++) {
+            votes[sorted.get(i).label]++;
+        }
+        // In a tie, choose the class of the closest neighbor among the leaders.
+        int best = sorted.get(0).label;
+        for (int i = 1; i < k; i++) {
+            int label = sorted.get(i).label;
+            if (votes[label] > votes[best]) best = label;
+        }
+        return best;
+    }
+
+    static void draw(List<Point> points, Point query) throws IOException {
+        var image = new BufferedImage(600, 600, BufferedImage.TYPE_INT_RGB);
+        var g = image.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, 600, 600);
+        for (int i = 0; i <= 10; i++) {
+            int pos = 50 + i * 50;
+            g.setColor(Color.LIGHT_GRAY);
+            g.drawLine(pos, 50, pos, 550);
+            g.drawLine(50, pos, 550, pos);
+            g.setColor(Color.BLACK);
+            g.drawString("" + i, pos - 4, 570);
+            g.drawString("" + i, 25, 555 - i * 50);
+        }
+        Color[] colors = {Color.BLUE, Color.RED, new Color(0, 140, 80)};
+        for (int i = 0; i < colors.length; i++) {
+            g.setColor(colors[i]);
+            g.drawString("Class " + i, 50 + i * 110, 28);
+        }
+        var all = new ArrayList<>(points);
+        all.add(query);
+        for (Point p : all) {
+            int x = 50 + (int) Math.round(p.x * 50);
+            int y = 550 - (int) Math.round(p.y * 50);
+            g.setColor(colors[p.label]);
+            g.fillOval(x - 6, y - 6, 12, 12);
+            if (p == query) {
+                g.setColor(Color.BLACK);
+                g.drawOval(x - 10, y - 10, 20, 20);
+                g.drawString("Query: class " + p.label, 420, 28);
+            }
+        }
+        g.dispose();
+        ImageIO.write(image, "png", new File("knn.png"));
+    }
+
     public String getGreeting() {
         return "Hello World!";
     }
 
     public static void main(String[] args) {
+        if (args.length == 0 || args.length == 2) {
+            var points = List.of(
+                    new Point(1, 2, 0), new Point(2, 1, 0), new Point(3, 2, 0), new Point(2, 3, 0),
+                    new Point(7, 2, 1), new Point(8, 3, 1), new Point(9, 2, 1), new Point(7, 4, 1),
+                    new Point(4, 7, 2), new Point(5, 9, 2), new Point(6, 7, 2), new Point(5, 8, 2));
+            double x = args.length == 0 ? 6 : Double.parseDouble(args[0]);
+            double y = args.length == 0 ? 6 : Double.parseDouble(args[1]);
+            int label = classify(points, x, y, 3);
+            System.out.println("Class: " + label);
+            try {
+                draw(points, new Point(x, y, label));
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+            return;
+        }
+        System.out.println("Usage: App x y");
         System.out.println(new App().getGreeting());
     }
 }
