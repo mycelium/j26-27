@@ -17,8 +17,16 @@ repositories {
 }
 
 dependencies {
-    // This dependency is used by the application.
-    implementation(libs.guava)
+    val dl4jVersion = "1.0.0-M2.1"
+
+    implementation("org.deeplearning4j:deeplearning4j-core:$dl4jVersion")
+    implementation("org.deeplearning4j:deeplearning4j-datasets:$dl4jVersion")
+    implementation("org.nd4j:nd4j-native-platform:$dl4jVersion")
+    implementation("org.datavec:datavec-data-image:$dl4jVersion")
+
+    implementation("org.slf4j:slf4j-simple:1.7.36")
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.12.1")
 }
 
 testing {
