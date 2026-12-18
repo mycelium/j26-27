@@ -19,6 +19,14 @@ repositories {
 dependencies {
     // This dependency is used by the application.
     implementation(libs.guava)
+    implementation(libs.corenlp)
+    implementation(libs.corenlp.models) {
+        artifact {
+            classifier = "models"
+        }
+    }
+    implementation(libs.commons.csv)
+    implementation(libs.slf4j.simple)
 }
 
 testing {
@@ -31,14 +39,13 @@ testing {
     }
 }
 
-// Apply a specific Java toolchain to ease working on different environments.
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(23)
-    }
-}
 
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+    applicationDefaultJvmArgs = listOf("-Xmx4g")
+}
+
+tasks.test {
+    jvmArgs("-Xmx4g")
 }

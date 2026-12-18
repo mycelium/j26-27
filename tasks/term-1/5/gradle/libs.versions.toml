@@ -3,6 +3,13 @@
 
 [versions]
 guava = "33.4.5-jre"
+corenlp = "4.5.10"
+commons-csv = "1.13.0"
+slf4j = "2.0.17"
 
 [libraries]
 guava = { module = "com.google.guava:guava", version.ref = "guava" }
+corenlp = { module = "edu.stanford.nlp:stanford-corenlp", version.ref = "corenlp" }
+corenlp-models = { module = "edu.stanford.nlp:stanford-corenlp", version.ref = "corenlp" }
+commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
+slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
