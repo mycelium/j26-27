@@ -3,6 +3,9 @@
 
 [versions]
 guava = "33.4.5-jre"
+xchart = "3.8.8"
+
 
 [libraries]
 guava = { module = "com.google.guava:guava", version.ref = "guava" }
+xchart = { module = "org.knowm.xchart:xchart", version.ref = "xchart" }
