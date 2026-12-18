@@ -4,11 +4,38 @@
 package org.example;
 
 import org.junit.jupiter.api.Test;
+import org.nd4j.evaluation.classification.Evaluation;
+import org.nd4j.linalg.dataset.api.iterator.DataSetIterator;
+import org.deeplearning4j.datasets.iterator.impl.MnistDataSetIterator;
+import org.deeplearning4j.nn.multilayer.MultiLayerNetwork;
 import static org.junit.jupiter.api.Assertions.*;
+import javax.imageio.ImageIO;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
 
 class AppTest {
-    @Test void appHasAGreeting() {
-        App classUnderTest = new App();
-        assertNotNull(classUnderTest.getGreeting(), "app should have a greeting");
+    @Test void testCnnTrainingAndPrediction() throws Exception {
+        DataSetIterator mnistTrain = new MnistDataSetIterator(64, true, 123);
+        DataSetIterator mnistTest = new MnistDataSetIterator(64, false, 123);
+
+        MultiLayerNetwork model = App.buildAndTrainModel(mnistTrain, 123);
+        Evaluation eval = model.evaluate(mnistTest);
+        assertTrue(eval.accuracy() > 0.95);
+        BufferedImage img = new BufferedImage(28, 28, BufferedImage.TYPE_BYTE_GRAY);
+        Graphics2D g = img.createGraphics();
+        g.setColor(Color.BLACK);
+        g.fillRect(0, 0, 28, 28);
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(2.5f));
+        g.drawLine(7, 6, 21, 6);
+        g.drawLine(21, 6, 12, 23);
+        g.dispose();
+
+        File tempFile = File.createTempFile("digit7_", ".png");
+        tempFile.deleteOnExit();
+        ImageIO.write(img, "png", tempFile);
+
+        assertEquals(7, App.predictDigit(model, tempFile));
     }
 }
