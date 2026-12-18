@@ -3,12 +3,19 @@
  */
 package org.example;
 
+import java.util.Properties;
+import edu.stanford.nlp.pipeline.StanfordCoreNLP;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AppTest {
-    @Test void appHasAGreeting() {
-        App classUnderTest = new App();
-        assertNotNull(classUnderTest.getGreeting(), "app should have a greeting");
+    @Test void testSentiments() {
+        Properties props = new Properties();
+        props.setProperty("annotators", "tokenize, ssplit, parse, sentiment");
+        StanfordCoreNLP pipeline = new StanfordCoreNLP(props);
+
+        assertEquals("positive", App.getSentiment(pipeline, "This movie is amazing and wonderful!"));
+        assertEquals("negative", App.getSentiment(pipeline, "Terrible film, very boring and awful."));
+        assertEquals("neutral", App.getSentiment(pipeline, "The film was released in 2010."));
     }
 }
