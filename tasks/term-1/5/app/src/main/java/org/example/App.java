@@ -3,12 +3,75 @@
  */
 package org.example;
 
+import edu.stanford.nlp.ling.CoreAnnotations;
+import edu.stanford.nlp.neural.rnn.RNNCoreAnnotations;
+import edu.stanford.nlp.pipeline.Annotation;
+import edu.stanford.nlp.pipeline.StanfordCoreNLP;
+import edu.stanford.nlp.sentiment.SentimentCoreAnnotations;
+import edu.stanford.nlp.trees.Tree;
+import edu.stanford.nlp.util.CoreMap;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
+
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Properties;
+
 public class App {
-    public String getGreeting() {
-        return "Hello World!";
+    public static void main(String[] args) throws Exception {
+        int limit = 20;
+        if (args.length > 0) {
+            limit = Integer.parseInt(args[0]);
+        }
+
+        Properties props = new Properties();
+        props.setProperty("annotators", "tokenize, ssplit, parse, sentiment");
+        StanfordCoreNLP pipeline = new StanfordCoreNLP(props);
+
+        InputStream is = App.class.getResourceAsStream("/imdb_dataset.csv");
+        if (is == null) {
+            System.out.println("Файл imdb_dataset.csv не найден в resources!");
+            return;
+        }
+
+        CSVFormat format = CSVFormat.DEFAULT.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .build();
+
+        try (Reader reader = new InputStreamReader(is, StandardCharsets.UTF_8);
+             CSVParser parser = new CSVParser(reader, format)) {
+
+            int count = 0;
+            for (CSVRecord record : parser) {
+                if (limit > 0 && count >= limit) break;
+
+                String review = record.get("review").replaceAll("<br\\s*/?>", " ");
+                String sentiment = getSentiment(pipeline, review);
+
+                count++;
+                System.out.println(count + ". [" + sentiment + "] " + review.substring(0, Math.min(review.length(), 80)) + "...");
+            }
+        }
     }
 
-    public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+    public static String getSentiment(StanfordCoreNLP pipeline, String text) {
+        Annotation annotation = pipeline.process(text);
+        List<CoreMap> sentences = annotation.get(CoreAnnotations.SentencesAnnotation.class);
+
+        double sum = 0;
+        for (CoreMap sentence : sentences) {
+            Tree tree = sentence.get(SentimentCoreAnnotations.SentimentAnnotatedTree.class);
+            sum += RNNCoreAnnotations.getPredictedClass(tree);
+        }
+
+        double avg = sum / sentences.size();
+        if (avg > 2.15) return "positive";
+        if (avg < 1.85) return "negative";
+        return "neutral";
     }
 }
