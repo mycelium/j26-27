@@ -3,12 +3,88 @@
  */
 package org.example;
 
+import org.knowm.xchart.BitmapEncoder;
+import org.knowm.xchart.XYChart;
+import org.knowm.xchart.XYChartBuilder;
+import org.knowm.xchart.XYSeries;
+
+import java.util.*;
+
 public class App {
-    public String getGreeting() {
-        return "Hello World!";
+    public record Point(double x, double y, String label) {}
+
+    public static void main(String[] args) throws Exception {
+        List<Point> dataset = List.of(
+                new Point(1.0, 1.2, "Class A"),
+                new Point(1.5, 1.8, "Class A"),
+                new Point(2.0, 1.0, "Class A"),
+                new Point(1.2, 2.2, "Class A"),
+
+                new Point(5.0, 5.2, "Class B"),
+                new Point(5.8, 4.9, "Class B"),
+                new Point(6.1, 5.5, "Class B"),
+                new Point(5.3, 6.0, "Class B"),
+
+                new Point(8.5, 1.5, "Class C"),
+                new Point(9.0, 2.0, "Class C"),
+                new Point(8.2, 2.3, "Class C"),
+                new Point(9.5, 1.2, "Class C")
+        );
+
+        // Берем координаты точки из аргументов запуска или используем значения по умолчанию
+        double targetX = args.length >= 2 ? Double.parseDouble(args[0]) : 5.4;
+        double targetY = args.length >= 2 ? Double.parseDouble(args[1]) : 5.1;
+        int k = 3;
+
+        String predictedLabel = classify(dataset, targetX, targetY, k);
+        System.out.println("Новая точка (" + targetX + ", " + targetY + ") отнесена к классу: " + predictedLabel);
+
+        saveChart(dataset, new Point(targetX, targetY, predictedLabel), "knn_chart.png");
+        System.out.println("График сохранён в файл knn_chart.png");
     }
 
-    public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+    public static String classify(List<Point> points, double x, double y, int k) {
+        List<Point> sorted = new ArrayList<>(points);
+        sorted.sort(Comparator.comparingDouble(p -> distance(p.x(), p.y(), x, y)));
+
+        Map<String, Integer> votes = new HashMap<>();
+        for (int i = 0; i < Math.min(k, sorted.size()); i++) {
+            String label = sorted.get(i).label();
+            votes.put(label, votes.getOrDefault(label, 0) + 1);
+        }
+
+        return Collections.max(votes.entrySet(), Map.Entry.comparingByValue()).getKey();
+    }
+
+    private static double distance(double x1, double y1, double x2, double y2) {
+        return Math.hypot(x1 - x2, y1 - y2);
+    }
+
+    private static void saveChart(List<Point> points, Point target, String fileName) throws Exception {
+        XYChart chart = new XYChartBuilder()
+                .width(600)
+                .height(450)
+                .title("KNN Classification (Result: " + target.label() + ")")
+                .xAxisTitle("X")
+                .yAxisTitle("Y")
+                .build();
+
+        chart.getStyler().setDefaultSeriesRenderStyle(XYSeries.XYSeriesRenderStyle.Scatter);
+        chart.getStyler().setMarkerSize(10);
+
+        Map<String, List<Point>> byClass = new LinkedHashMap<>();
+        for (Point p : points) {
+            byClass.computeIfAbsent(p.label(), key -> new ArrayList<>()).add(p);
+        }
+
+        for (var entry : byClass.entrySet()) {
+            double[] xs = entry.getValue().stream().mapToDouble(Point::x).toArray();
+            double[] ys = entry.getValue().stream().mapToDouble(Point::y).toArray();
+            chart.addSeries(entry.getKey(), xs, ys);
+        }
+
+        chart.addSeries("New Point (" + target.label() + ")", new double[]{target.x()}, new double[]{target.y()});
+
+        BitmapEncoder.saveBitmap(chart, fileName, BitmapEncoder.BitmapFormat.PNG);
     }
 }
