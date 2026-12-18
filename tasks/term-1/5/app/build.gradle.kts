@@ -19,6 +19,9 @@ repositories {
 dependencies {
     // This dependency is used by the application.
     implementation(libs.guava)
+    implementation("edu.stanford.nlp:stanford-corenlp:4.6.0")
+    runtimeOnly("edu.stanford.nlp:stanford-corenlp:4.6.0:models")
+    implementation("org.apache.commons:commons-csv:1.14.1")
 }
 
 testing {
@@ -41,4 +44,11 @@ java {
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+}
+
+
+// Keep the input CSV and results in the project root.
+tasks.named<JavaExec>("run") {
+    workingDir = rootProject.projectDir
+    maxHeapSize = "2g"
 }

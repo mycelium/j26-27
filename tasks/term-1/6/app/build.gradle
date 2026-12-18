@@ -42,3 +42,8 @@ application {
     // Define the main class for the application.
     mainClass = 'org.example.App'
 }
+
+// Save the graph in the project root.
+tasks.named('run', JavaExec) {
+    workingDir = rootProject.projectDir
+}

@@ -22,3 +22,31 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# Gradle and Scala build files
+.gradle/
+build/
+target/
+.scala-build/
+.bsp/
+.metals/
+gradle-cache/
+*.tasty
+
+# IDE files
+.idea/
+.vscode/
+.project
+.classpath
+.settings/
+.DS_Store
+
+# Local datasets and results
+IMDB Dataset.csv
+**/5/results.csv
+**/8/mnist/
+**/8/*-ubyte
+**/8/*-ubyte.gz
+
+# Keep Gradle Wrapper
+!gradle-wrapper.jar

@@ -19,6 +19,15 @@ repositories {
 dependencies {
     // This dependency is used by the application.
     implementation(libs.guava)
+    implementation("org.deeplearning4j:deeplearning4j-nn:1.0.0-M2.1")
+    implementation("org.deeplearning4j:deeplearning4j-datasets:1.0.0-M2.1")
+
+    // CPU backend for Linux x86-64.
+    implementation("org.nd4j:nd4j-native:1.0.0-M2.1")
+    runtimeOnly("org.nd4j:nd4j-native:1.0.0-M2.1:linux-x86_64")
+    runtimeOnly("org.bytedeco:javacpp:1.5.8:linux-x86_64")
+    runtimeOnly("org.bytedeco:openblas:0.3.21-1.5.8")
+    runtimeOnly("org.bytedeco:openblas:0.3.21-1.5.8:linux-x86_64")
 }
 
 testing {
@@ -41,4 +50,11 @@ java {
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+}
+
+
+// Keep digit images in the project root.
+tasks.named<JavaExec>("run") {
+    workingDir = rootProject.projectDir
+    maxHeapSize = "2g"
 }
