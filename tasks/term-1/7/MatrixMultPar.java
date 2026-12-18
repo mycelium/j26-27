@@ -66,9 +66,49 @@ public static double[][] multiplySingle(double[][] firstMatrix, double[][] secon
     }
 
     public static void main(String[] args) {
-        double[][] a = {{1, 2}, {3, 4}};
-        double[][] b = {{5, 6}, {7, 8}};
-        double[][] c = multiplyParallel(a, b);
-        System.out.println("Проверка 2x2: " + c[0][0] + " " + c[0][1] + " | " + c[1][0] + " " + c[1][1]);
+        int size = 1000;
+        int cores = Runtime.getRuntime().availableProcessors();
+        System.out.println("Доступно логических ядер (потоков): " + cores);
+        System.out.println("Генерация матриц " + size + "x" + size + "...");
+
+        double[][] a = generateMatrix(size, size);
+        double[][] b = generateMatrix(size, size);
+
+        long startSingle = System.nanoTime();
+        double[][] resSingle = multiplySingle(a, b);
+        long timeSingleMs = (System.nanoTime() - startSingle) / 1_000_000;
+        System.out.println("Однопоточно (Lab 1): " + timeSingleMs + " мс");
+
+        int[] threadCounts = {1, 2, 4, 8, 12, 16};
+        for (int threads : threadCounts) {
+            long start = System.nanoTime();
+            double[][] resPar = multiplyParallel(a, b, threads);
+            long timeMs = (System.nanoTime() - start) / 1_000_000;
+
+            boolean isEqual = matricesEqual(resSingle, resPar);
+            System.out.printf("Потоков: %2d | Время: %4d мс | Ускорение: %.2fx | Совпадает: %b%n",
+                    threads, timeMs, (double) timeSingleMs / timeMs, isEqual);
+        }
     }
+    
+    private static double[][] generateMatrix(int rows, int cols) {
+        Random rand = new Random(42);
+        double[][] matrix = new double[rows][cols];
+        for (int i = 0; i < rows; i++) {
+            for (int j = 0; j < cols; j++) {
+                matrix[i][j] = rand.nextDouble();
+            }
+        }
+        return matrix;
+    }
+    
+     private static boolean matricesEqual(double[][] m1, double[][] m2) {
+        for (int i = 0; i < m1.length; i++) {
+            for (int j = 0; j < m1[0].length; j++) {
+                if (Math.abs(m1[i][j] - m2[i][j]) > 1e-6) return false;
+            }
+        }
+        return true;
+    }
+
 }
