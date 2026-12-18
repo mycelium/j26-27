@@ -5,10 +5,21 @@ package org.example;
 
 import org.junit.Test;
 import static org.junit.Assert.*;
+import java.util.List;
 
 public class AppTest {
-    @Test public void appHasAGreeting() {
-        App classUnderTest = new App();
-        assertNotNull("app should have a greeting", classUnderTest.getGreeting());
+    @Test  public void testKnnClassification() {
+        List<App.Point> dataset = List.of(
+                new App.Point(1.0, 1.0, "Class A"),
+                new App.Point(1.5, 1.5, "Class A"),
+                new App.Point(5.0, 5.0, "Class B"),
+                new App.Point(5.5, 5.5, "Class B"),
+                new App.Point(9.0, 1.0, "Class C"),
+                new App.Point(9.5, 1.5, "Class C")
+        );
+
+        assertEquals("Class A", App.classify(dataset, 1.2, 1.2, 2));
+        assertEquals("Class B", App.classify(dataset, 5.2, 5.2, 2));
+        assertEquals("Class C", App.classify(dataset, 9.2, 1.2, 2));
     }
 }
