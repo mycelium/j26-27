@@ -3,12 +3,117 @@
  */
 package org.example;
 
+import org.datavec.image.loader.NativeImageLoader;
+import org.deeplearning4j.datasets.iterator.impl.MnistDataSetIterator;
+import org.deeplearning4j.nn.conf.MultiLayerConfiguration;
+import org.deeplearning4j.nn.conf.NeuralNetConfiguration;
+import org.deeplearning4j.nn.conf.inputs.InputType;
+import org.deeplearning4j.nn.conf.layers.ConvolutionLayer;
+import org.deeplearning4j.nn.conf.layers.DenseLayer;
+import org.deeplearning4j.nn.conf.layers.OutputLayer;
+import org.deeplearning4j.nn.conf.layers.SubsamplingLayer;
+import org.deeplearning4j.nn.multilayer.MultiLayerNetwork;
+import org.deeplearning4j.nn.weights.WeightInit;
+import org.nd4j.evaluation.classification.Evaluation;
+import org.nd4j.linalg.activations.Activation;
+import org.nd4j.linalg.api.ndarray.INDArray;
+import org.nd4j.linalg.dataset.api.iterator.DataSetIterator;
+import org.nd4j.linalg.dataset.api.preprocessor.ImagePreProcessingScaler;
+import org.nd4j.linalg.learning.config.Adam;
+import org.nd4j.linalg.lossfunctions.LossFunctions;
+
+import javax.imageio.ImageIO;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+
 public class App {
-    public String getGreeting() {
-        return "Hello World!";
+   public static void main(String[] args) throws Exception {
+        int batchSize = 64;
+        int seed = 123;
+
+        System.out.println("Загрузка датасета MNIST...");
+        DataSetIterator mnistTrain = new MnistDataSetIterator(batchSize, true, seed);
+        DataSetIterator mnistTest = new MnistDataSetIterator(batchSize, false, seed);
+
+        MultiLayerNetwork model = buildAndTrainModel(mnistTrain, seed);
+
+        System.out.println("Оценка точности модели...");
+        Evaluation eval = model.evaluate(mnistTest);
+        System.out.printf("Точность модели (Accuracy): %.2f%%%n", eval.accuracy() * 100);
+
+        File imageFile;
+        if (args.length > 0) {
+            imageFile = new File(args[0]);
+        } else {
+            imageFile = createSampleDigitImage("test_digit.png");
+            System.out.println("Создано тестовое изображение: " + imageFile.getPath());
+        }
+
+        int predictedDigit = predictDigit(model, imageFile);
+        System.out.println("Распознанная цифра на изображении: " + predictedDigit);
     }
 
-    public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+    public static MultiLayerNetwork buildAndTrainModel(DataSetIterator trainData, int seed) {
+        MultiLayerConfiguration conf = new NeuralNetConfiguration.Builder()
+                .seed(seed)
+                .weightInit(WeightInit.XAVIER)
+                .updater(new Adam(0.001))
+                .list()
+                .layer(new ConvolutionLayer.Builder(5, 5)
+                        .nIn(1)
+                        .stride(1, 1)
+                        .nOut(16)
+                        .activation(Activation.RELU)
+                        .build())
+                .layer(new SubsamplingLayer.Builder(SubsamplingLayer.PoolingType.MAX)
+                        .kernelSize(2, 2)
+                        .stride(2, 2)
+                        .build())
+                .layer(new DenseLayer.Builder()
+                        .activation(Activation.RELU)
+                        .nOut(128)
+                        .build())
+                .layer(new OutputLayer.Builder(LossFunctions.LossFunction.NEGATIVELOGLIKELIHOOD)
+                        .nOut(10)
+                        .activation(Activation.SOFTMAX)
+                        .build())
+                .setInputType(InputType.convolutionalFlat(28, 28, 1))
+                .build();
+
+        MultiLayerNetwork model = new MultiLayerNetwork(conf);
+        model.init();
+
+        System.out.println("Обучение свёрточной нейросети (1 эпоха)...");
+        model.fit(trainData);
+        return model;
+    }
+
+    public static int predictDigit(MultiLayerNetwork model, File imageFile) throws Exception {
+
+        NativeImageLoader loader = new NativeImageLoader(28, 28, 1);
+        INDArray image = loader.asMatrix(imageFile);
+
+        ImagePreProcessingScaler scaler = new ImagePreProcessingScaler(0, 1);
+        scaler.transform(image);
+
+        INDArray output = model.output(image);
+        return output.argMax(1).getInt(0);
+    }
+
+    private static File createSampleDigitImage(String fileName) throws Exception {
+        BufferedImage img = new BufferedImage(28, 28, BufferedImage.TYPE_BYTE_GRAY);
+        Graphics2D g = img.createGraphics();
+        g.setColor(Color.BLACK);
+        g.fillRect(0, 0, 28, 28);
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(2.5f));
+        g.drawLine(7, 6, 21, 6);
+        g.drawLine(21, 6, 12, 23);
+        g.dispose();
+
+        File file = new File(fileName);
+        ImageIO.write(img, "png", file);
+        return file;
     }
 }
