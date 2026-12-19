@@ -1,0 +1,204 @@
+{
+  "backpropType" : "Standard",
+  "cacheMode" : "NONE",
+  "confs" : [ {
+    "cacheMode" : "NONE",
+    "dataType" : "FLOAT",
+    "epochCount" : 0,
+    "iterationCount" : 0,
+    "layer" : {
+      "@class" : "org.deeplearning4j.nn.conf.layers.ConvolutionLayer",
+      "activationFn" : {
+        "@class" : "org.nd4j.linalg.activations.impl.ActivationReLU",
+        "max" : null,
+        "negativeSlope" : null,
+        "threshold" : null
+      },
+      "biasInit" : 0.0,
+      "biasUpdater" : null,
+      "cnn2dDataFormat" : "NCHW",
+      "constraints" : null,
+      "convolutionMode" : "Truncate",
+      "cudnnAlgoMode" : "PREFER_FASTEST",
+      "cudnnAllowFallback" : true,
+      "cudnnBwdDataAlgo" : null,
+      "cudnnBwdFilterAlgo" : null,
+      "cudnnFwdAlgo" : null,
+      "dilation" : [ 1, 1 ],
+      "gainInit" : 1.0,
+      "gradientNormalization" : "None",
+      "gradientNormalizationThreshold" : 1.0,
+      "hasBias" : true,
+      "idropout" : null,
+      "iupdater" : {
+        "@class" : "org.nd4j.linalg.learning.config.Adam",
+        "beta1" : 0.9,
+        "beta2" : 0.999,
+        "epsilon" : 1.0E-8,
+        "learningRate" : 0.001
+      },
+      "kernelSize" : [ 5, 5 ],
+      "layerName" : "layer0",
+      "nin" : 1,
+      "nout" : 12,
+      "padding" : [ 0, 0 ],
+      "regularization" : [ ],
+      "regularizationBias" : [ ],
+      "stride" : [ 1, 1 ],
+      "timeDistributedFormat" : null,
+      "weightInitFn" : {
+        "@class" : "org.deeplearning4j.nn.weights.WeightInitXavier"
+      },
+      "weightNoise" : null
+    },
+    "maxNumLineSearchIterations" : 5,
+    "miniBatch" : true,
+    "minimize" : true,
+    "optimizationAlgo" : "STOCHASTIC_GRADIENT_DESCENT",
+    "seed" : 42,
+    "stepFunction" : null,
+    "variables" : [ "W", "b" ]
+  }, {
+    "cacheMode" : "NONE",
+    "dataType" : "FLOAT",
+    "epochCount" : 0,
+    "iterationCount" : 0,
+    "layer" : {
+      "@class" : "org.deeplearning4j.nn.conf.layers.SubsamplingLayer",
+      "avgPoolIncludePadInDivisor" : false,
+      "cnn2dDataFormat" : "NCHW",
+      "constraints" : null,
+      "convolutionMode" : "Truncate",
+      "cudnnAllowFallback" : true,
+      "dilation" : [ 1, 1 ],
+      "eps" : 1.0E-8,
+      "gradientNormalization" : "None",
+      "gradientNormalizationThreshold" : 0.0,
+      "idropout" : null,
+      "kernelSize" : [ 2, 2 ],
+      "layerName" : "layer1",
+      "padding" : [ 0, 0 ],
+      "pnorm" : 0,
+      "poolingType" : "MAX",
+      "stride" : [ 2, 2 ]
+    },
+    "maxNumLineSearchIterations" : 5,
+    "miniBatch" : true,
+    "minimize" : true,
+    "optimizationAlgo" : "STOCHASTIC_GRADIENT_DESCENT",
+    "seed" : 42,
+    "stepFunction" : null,
+    "variables" : [ ]
+  }, {
+    "cacheMode" : "NONE",
+    "dataType" : "FLOAT",
+    "epochCount" : 0,
+    "iterationCount" : 0,
+    "layer" : {
+      "@class" : "org.deeplearning4j.nn.conf.layers.DenseLayer",
+      "activationFn" : {
+        "@class" : "org.nd4j.linalg.activations.impl.ActivationReLU",
+        "max" : null,
+        "negativeSlope" : null,
+        "threshold" : null
+      },
+      "biasInit" : 0.0,
+      "biasUpdater" : null,
+      "constraints" : null,
+      "gainInit" : 1.0,
+      "gradientNormalization" : "None",
+      "gradientNormalizationThreshold" : 1.0,
+      "hasBias" : true,
+      "hasLayerNorm" : false,
+      "idropout" : null,
+      "iupdater" : {
+        "@class" : "org.nd4j.linalg.learning.config.Adam",
+        "beta1" : 0.9,
+        "beta2" : 0.999,
+        "epsilon" : 1.0E-8,
+        "learningRate" : 0.001
+      },
+      "layerName" : "layer2",
+      "nin" : 1728,
+      "nout" : 64,
+      "regularization" : [ ],
+      "regularizationBias" : [ ],
+      "timeDistributedFormat" : null,
+      "weightInitFn" : {
+        "@class" : "org.deeplearning4j.nn.weights.WeightInitXavier"
+      },
+      "weightNoise" : null
+    },
+    "maxNumLineSearchIterations" : 5,
+    "miniBatch" : true,
+    "minimize" : true,
+    "optimizationAlgo" : "STOCHASTIC_GRADIENT_DESCENT",
+    "seed" : 42,
+    "stepFunction" : null,
+    "variables" : [ "W", "b" ]
+  }, {
+    "cacheMode" : "NONE",
+    "dataType" : "FLOAT",
+    "epochCount" : 0,
+    "iterationCount" : 0,
+    "layer" : {
+      "@class" : "org.deeplearning4j.nn.conf.layers.OutputLayer",
+      "activationFn" : {
+        "@class" : "org.nd4j.linalg.activations.impl.ActivationSoftmax"
+      },
+      "biasInit" : 0.0,
+      "biasUpdater" : null,
+      "constraints" : null,
+      "gainInit" : 1.0,
+      "gradientNormalization" : "None",
+      "gradientNormalizationThreshold" : 1.0,
+      "hasBias" : true,
+      "idropout" : null,
+      "iupdater" : {
+        "@class" : "org.nd4j.linalg.learning.config.Adam",
+        "beta1" : 0.9,
+        "beta2" : 0.999,
+        "epsilon" : 1.0E-8,
+        "learningRate" : 0.001
+      },
+      "layerName" : "layer3",
+      "lossFn" : {
+        "@class" : "org.nd4j.linalg.lossfunctions.impl.LossMCXENT",
+        "softmaxClipEps" : 1.0E-10
+      },
+      "nin" : 64,
+      "nout" : 10,
+      "regularization" : [ ],
+      "regularizationBias" : [ ],
+      "timeDistributedFormat" : null,
+      "weightInitFn" : {
+        "@class" : "org.deeplearning4j.nn.weights.WeightInitXavier"
+      },
+      "weightNoise" : null
+    },
+    "maxNumLineSearchIterations" : 5,
+    "miniBatch" : true,
+    "minimize" : true,
+    "optimizationAlgo" : "STOCHASTIC_GRADIENT_DESCENT",
+    "seed" : 42,
+    "stepFunction" : null,
+    "variables" : [ "W", "b" ]
+  } ],
+  "dataType" : "FLOAT",
+  "epochCount" : 0,
+  "inferenceWorkspaceMode" : "ENABLED",
+  "inputPreProcessors" : {
+    "2" : {
+      "@class" : "org.deeplearning4j.nn.conf.preprocessor.CnnToFeedForwardPreProcessor",
+      "format" : "NCHW",
+      "inputHeight" : 12,
+      "inputWidth" : 12,
+      "numChannels" : 12
+    }
+  },
+  "iterationCount" : 938,
+  "tbpttBackLength" : 20,
+  "tbpttFwdLength" : 20,
+  "trainingWorkspaceMode" : "ENABLED",
+  "validateOutputLayerConfig" : true
+}
