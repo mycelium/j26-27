@@ -3,6 +3,12 @@
 
 [versions]
 guava = "33.4.5-jre"
+dl4j = "1.0.0-M2.1"
+slf4j = "2.0.13"
 
 [libraries]
 guava = { module = "com.google.guava:guava", version.ref = "guava" }
+dl4j-core = { module = "org.deeplearning4j:deeplearning4j-core", version.ref = "dl4j" }
+dl4j-datasets = { module = "org.deeplearning4j:deeplearning4j-datasets", version.ref = "dl4j" }
+nd4j-native-platform = { module = "org.nd4j:nd4j-native-platform", version.ref = "dl4j" }
+slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
