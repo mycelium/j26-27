@@ -42,3 +42,37 @@ application {
     // Define the main class for the application.
     mainClass = "org.example.App"
 }
+
+dependencies {
+    val version = "1.0.0-M2.1"
+    val os = System.getProperty("os.name").lowercase()
+    val system = when {
+        os.startsWith("mac") -> "macosx"
+        os.startsWith("windows") -> "windows"
+        else -> "linux"
+    }
+    val arch = if (System.getProperty("os.arch") in listOf("aarch64", "arm64")) "arm64" else "x86_64"
+    val platform = "$system-$arch"
+
+    implementation("org.deeplearning4j:deeplearning4j-nn:$version")
+    implementation("org.deeplearning4j:deeplearning4j-datasets:$version") {
+        exclude(group = "org.datavec", module = "datavec-data-image")
+    }
+    runtimeOnly("org.nd4j:nd4j-native:$version")
+    runtimeOnly("org.nd4j:nd4j-native:$version:$platform")
+    runtimeOnly("org.bytedeco:openblas:0.3.19-1.5.7")
+    runtimeOnly("org.bytedeco:openblas:0.3.19-1.5.7:$platform")
+    runtimeOnly("org.slf4j:slf4j-simple:1.7.36")
+}
+
+tasks.register<JavaExec>("digits") {
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.example.DigitClassifier"
+    workingDir = rootProject.projectDir
+    maxHeapSize = "2g"
+    systemProperty("java.awt.headless", "true")
+    systemProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn")
+    environment("OMP_NUM_THREADS", "4")
+    environment("OPENBLAS_NUM_THREADS", "1")
+}
