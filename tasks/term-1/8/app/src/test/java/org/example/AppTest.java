@@ -3,12 +3,45 @@
  */
 package org.example;
 
+import java.awt.Color;
+import java.awt.image.BufferedImage;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AppTest {
-    @Test void appHasAGreeting() {
-        App classUnderTest = new App();
-        assertNotNull(classUnderTest.getGreeting(), "app should have a greeting");
+    @Test
+    void whiteDigitOnBlack() {
+        BufferedImage image = new BufferedImage(28, 28, BufferedImage.TYPE_INT_RGB);
+        image.setRGB(10, 15, Color.WHITE.getRGB());
+
+        float[] pixels = App.prepareImage(image);
+        assertEquals(784, pixels.length);
+        assertEquals(0f, pixels[0]);
+        assertEquals(1f, pixels[15 * 28 + 10]);
+    }
+
+    @Test
+    void blackDigitOnWhite() {
+        BufferedImage image = new BufferedImage(56, 56, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < 56; y++) {
+            for (int x = 0; x < 56; x++) {
+                image.setRGB(x, y, Color.WHITE.getRGB());
+            }
+        }
+        image.setRGB(28, 28, Color.BLACK.getRGB());
+        image.setRGB(29, 28, Color.BLACK.getRGB());
+        image.setRGB(28, 29, Color.BLACK.getRGB());
+        image.setRGB(29, 29, Color.BLACK.getRGB());
+
+        float[] pixels = App.prepareImage(image);
+        assertEquals(0f, pixels[0]);
+        assertEquals(1f, pixels[14 * 28 + 14]);
+    }
+
+    @Test
+    void modelHasTenOutputs() {
+        var input = org.nd4j.linalg.factory.Nd4j.zeros(1, 784);
+        var output = App.createModel().output(input, false);
+        assertEquals(10, output.size(1));
     }
 }

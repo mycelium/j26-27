@@ -3,12 +3,123 @@
  */
 package org.example;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import javax.imageio.ImageIO;
+
+import org.deeplearning4j.datasets.iterator.impl.MnistDataSetIterator;
+import org.deeplearning4j.nn.conf.NeuralNetConfiguration;
+import org.deeplearning4j.nn.conf.inputs.InputType;
+import org.deeplearning4j.nn.conf.layers.ConvolutionLayer;
+import org.deeplearning4j.nn.conf.layers.DenseLayer;
+import org.deeplearning4j.nn.conf.layers.OutputLayer;
+import org.deeplearning4j.nn.conf.layers.PoolingType;
+import org.deeplearning4j.nn.conf.layers.SubsamplingLayer;
+import org.deeplearning4j.nn.multilayer.MultiLayerNetwork;
+import org.nd4j.evaluation.classification.Evaluation;
+import org.nd4j.linalg.activations.Activation;
+import org.nd4j.linalg.factory.Nd4j;
+import org.nd4j.linalg.learning.config.Adam;
+import org.nd4j.linalg.lossfunctions.LossFunctions;
+
 public class App {
-    public String getGreeting() {
-        return "Hello World!";
+    private static final File modelFile = new File("model.zip");
+
+    public static MultiLayerNetwork createModel() {
+        var config = new NeuralNetConfiguration.Builder()
+            .seed(42)
+            .updater(new Adam(0.001))
+            .list()
+            .layer(new ConvolutionLayer.Builder(3, 3)
+                .nOut(16).activation(Activation.RELU).build())
+            .layer(new SubsamplingLayer.Builder(PoolingType.MAX)
+                .kernelSize(2, 2).stride(2, 2).build())
+            .layer(new ConvolutionLayer.Builder(3, 3)
+                .nOut(32).activation(Activation.RELU).build())
+            .layer(new SubsamplingLayer.Builder(PoolingType.MAX)
+                .kernelSize(2, 2).stride(2, 2).build())
+            .layer(new DenseLayer.Builder()
+                .nOut(64).activation(Activation.RELU).build())
+            .layer(new OutputLayer.Builder(LossFunctions.LossFunction.MCXENT)
+                .nOut(10).activation(Activation.SOFTMAX).build())
+            .setInputType(InputType.convolutionalFlat(28, 28, 1))
+            .build();
+
+        MultiLayerNetwork model = new MultiLayerNetwork(config);
+        model.init();
+        return model;
     }
 
-    public static void main(String[] args) {
-        System.out.println(new App().getGreeting());
+    public static void trainModel(MultiLayerNetwork model) throws IOException {
+        var train = new MnistDataSetIterator(64, true, 42);
+
+        for (int epoch = 1; epoch <= 3; epoch++) {
+            System.out.println("Эпоха " + epoch + " из 3");
+            model.fit(train);
+            train.reset();
+        }
+
+        model.save(modelFile, false);
+        var test = new MnistDataSetIterator(64, false, 42);
+        Evaluation evaluation = model.evaluate(test);
+        System.out.printf("Точность на MNIST: %.2f%%%n", evaluation.accuracy() * 100);
+    }
+
+    // В MNIST светлая цифра расположена на тёмном фоне.
+    public static float[] prepareImage(BufferedImage image) {
+        BufferedImage small = new BufferedImage(28, 28, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = small.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, 28, 28);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+            RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(image, 0, 0, 28, 28, null);
+        g.dispose();
+
+        float[] pixels = new float[28 * 28];
+        for (int y = 0; y < 28; y++) {
+            for (int x = 0; x < 28; x++) {
+                Color color = new Color(small.getRGB(x, y));
+                pixels[y * 28 + x] =
+                    (color.getRed() + color.getGreen() + color.getBlue()) / 765f;
+            }
+        }
+
+        float background = (pixels[0] + pixels[27] + pixels[756] + pixels[783]) / 4;
+        if (background > 0.5f) {
+            for (int i = 0; i < pixels.length; i++) {
+                pixels[i] = 1 - pixels[i];
+            }
+        }
+        return pixels;
+    }
+
+    public static int predict(MultiLayerNetwork model, File file) throws IOException {
+        BufferedImage image = ImageIO.read(file);
+        if (image == null) {
+            throw new IOException("Не удалось прочитать изображение: " + file);
+        }
+
+        var input = Nd4j.create(prepareImage(image)).reshape(1, 784);
+        return model.output(input, false).argMax(1).getInt(0);
+    }
+
+    public static void main(String[] args) throws IOException {
+        if (args.length == 0) {
+            trainModel(createModel());
+            return;
+        }
+
+        if (!modelFile.isFile()) {
+            System.out.println("Сначала запустите программу без аргументов для обучения.");
+            return;
+        }
+
+        MultiLayerNetwork model = MultiLayerNetwork.load(modelFile, false);
+        System.out.println("Цифра: " + predict(model, new File(args[0])));
     }
 }

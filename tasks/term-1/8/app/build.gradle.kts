@@ -18,7 +18,21 @@ repositories {
 
 dependencies {
     // This dependency is used by the application.
-    implementation(libs.guava)
+    val versionDL = "1.0.0-M2.1"
+
+    val platform = if (System.getProperty("os.name").startsWith("Windows"))
+        "windows-x86_64" else "linux-x86_64"
+
+    implementation("org.deeplearning4j:deeplearning4j-nn:$versionDL")
+
+    implementation("org.deeplearning4j:deeplearning4j-datasets:$versionDL") {
+        exclude(group = "org.datavec", module = "datavec-data-image")
+    }
+
+    runtimeOnly("org.nd4j:nd4j-native:$versionDL")
+    runtimeOnly("org.nd4j:nd4j-native:$versionDL:$platform")
+    runtimeOnly("org.bytedeco:openblas:0.3.19-1.5.7:$platform")
+    runtimeOnly("org.bytedeco:javacpp:1.5.7:$platform")
 }
 
 testing {
@@ -41,4 +55,9 @@ java {
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+        applicationDefaultJvmArgs = listOf(
+        "-Xmx2g",
+        "-Dstdout.encoding=UTF-8",
+        "-Dstderr.encoding=UTF-8"
+    )
 }
