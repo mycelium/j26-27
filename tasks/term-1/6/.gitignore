@@ -1,5 +1,12 @@
 # Ignore Gradle project-specific cache directory
-.gradle
+.gradle/
 
 # Ignore Gradle build output directory
-build
+build/
+
+# Ignore compiled Java files
+bin/
+*.class
+
+# Ignore generated plot
+knn_plot.png
