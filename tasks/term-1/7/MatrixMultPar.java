@@ -1,13 +1,9 @@
 import java.util.Arrays;
 
 public class MatrixMultPar {
-    private static final int THREADS = Runtime.getRuntime().availableProcessors();
+    private static int threadCount = Runtime.getRuntime().availableProcessors();
 
     public static double[][] multiplyParallel(double[][] firstMatrix, double[][] secondMatrix) {
-        return multiplyParallel(firstMatrix, secondMatrix, THREADS);
-    }
-
-    public static double[][] multiplyParallel(double[][] firstMatrix, double[][] secondMatrix, int threadCount) {
         int rows = firstMatrix.length;
         int cols = secondMatrix[0].length;
         int count = Math.min(threadCount, rows);
@@ -47,6 +43,6 @@ public class MatrixMultPar {
     public static void main(String[] args) {
         double[][] a = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}};
         double[][] b = {{1, 2}, {3, 4}, {5, 6}};
-        System.out.println(Arrays.deepToString(multiplyParallel(a, b, 3)));
+        System.out.println(Arrays.deepToString(multiplyParallel(a, b)));
     }
 }
