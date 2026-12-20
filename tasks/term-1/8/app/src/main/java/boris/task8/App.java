@@ -19,19 +19,66 @@ import org.nd4j.linalg.dataset.DataSet;
 import org.nd4j.linalg.dataset.api.iterator.DataSetIterator;
 import org.nd4j.linalg.learning.config.Adam;
 import org.nd4j.linalg.lossfunctions.LossFunctions;
+import org.nd4j.linalg.factory.Nd4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 
 public class App {
     private static final Logger log = LoggerFactory.getLogger(App.class);
     private static final int EPOCHS = 5;
     private static final int BATCH_SIZE = 64;
-    private static final int SEED = 123; // for reproducibility  
+    private static final int SEED = 123; // for reproducibility
     private static final int NUM_CLASSES = 10;
+    private static final int IMAGE_SIZE = 28;
+    private static final int IMAGE_CHANNELS = 1;
+    private static final File MODEL_FILE = new File("cnn-model.zip");
 
     public static void main(String[] args) throws Exception {
+        boolean retrain = false;
+        String imagePath = null;
+        for (int i = 0; i < args.length; i++) {
+            if ("--retrain".equals(args[i])) {
+                retrain = true;
+            } else if ("--image".equals(args[i])) {
+                if (++i >= args.length) {
+                    throw new IllegalArgumentException("--image requires a path");
+                }
+                imagePath = args[i];
+            } else if (args[i].startsWith("--")) {
+                throw new IllegalArgumentException("Unknown option: " + args[i]);
+            } else {
+                if (imagePath != null) {
+                    throw new IllegalArgumentException("Multiple image paths: " + imagePath + " and " + args[i]);
+                }
+                imagePath = args[i];
+            }
+        }
+        MultiLayerNetwork model;
+        if (!retrain && MODEL_FILE.exists()) {
+            log.info("Loading saved model from {}", MODEL_FILE.getAbsolutePath());
+            model = ModelSerializer.restoreMultiLayerNetwork(MODEL_FILE, true);
+        } else {
+            log.info("No saved model found (or --retrain set), starting training...");
+            model = buildAndTrainModel();
+            ModelSerializer.writeModel(model, MODEL_FILE, true);
+            log.info("Model saved to {}", MODEL_FILE.getAbsolutePath());
+        }
+        if (imagePath != null) {
+            int digit = predictFromFile(model, Path.of(imagePath));
+            log.info("Predicted digit for '{}': {}", imagePath, digit);
+            System.out.println(digit);
+        }
+    }
+
+    private static MultiLayerNetwork buildAndTrainModel() throws Exception {
         log.info("Loading MNIST dataset...");
         DataSetIterator trainIter = new MnistDataSetIterator(BATCH_SIZE, true, SEED);
         DataSetIterator testIter = new MnistDataSetIterator(BATCH_SIZE, false, SEED);
@@ -42,7 +89,7 @@ public class App {
                 .weightInit(WeightInit.XAVIER)
                 .list()
                 .layer(new ConvolutionLayer.Builder(5, 5)
-                    .nIn(1)
+                    .nIn(IMAGE_CHANNELS)
                     .stride(1, 1)
                     .nOut(20)
                     .activation(Activation.RELU)
@@ -68,7 +115,7 @@ public class App {
                     .activation(Activation.SOFTMAX)
                     .nOut(NUM_CLASSES)
                     .build())
-                .setInputType(InputType.convolutionalFlat(28, 28, 1))
+                .setInputType(InputType.convolutionalFlat(IMAGE_SIZE, IMAGE_SIZE, IMAGE_CHANNELS))
                 .build();
         MultiLayerNetwork model = new MultiLayerNetwork(conf);
         model.init();
@@ -79,44 +126,85 @@ public class App {
             trainIter.reset();
             Evaluation eval = model.evaluate(testIter);
             testIter.reset();
-            log.info("Epoch {}:", epoch);
-            log.info("Accuracy: {}", eval.accuracy());
-            log.info("Precision: {}", eval.precision());
-            log.info("Recall: {}", eval.recall());
-            log.info("F1 Score: {}", eval.f1());
+            log.info("Epoch {}: accuracy={}, precision={}, recall={}, f1={}", epoch, eval.accuracy(), eval.precision(), eval.recall(), eval.f1());
         }
-        log.info("\nFinal evaluation on the test set:");
+        log.info("Final evaluation on the test set:");
         Evaluation finalEval = model.evaluate(testIter);
-        log.info(finalEval.stats());
         testIter.reset();
-        // If you want the model to be saved, uncomment the lines below this one.
-        //File modelFile = new File("cnn-model.zip");
-        //ModelSerializer.writeModel(model, modelFile, true);
-        //log.info("Model saved to {}", modelFile.getAbsolutePath());
+        log.info(finalEval.stats());
         demonstratePrediction(model, testIter);
+        return model;
     }
 
     private static void demonstratePrediction(MultiLayerNetwork model, DataSetIterator testIter) {
-        log.info("\nPrediction test (input: image, output: digit) for first 10 images");
+        log.info("Sample predictions from the MNIST test set (first 10 images):");
         if (!testIter.hasNext()) {
             log.warn("Test iterator is empty!");
             return;
         }
         DataSet testData = testIter.next();
         INDArray features = testData.getFeatures();
-        INDArray labels = testData.getLabels();
-        int[] trueLabels = labels.argMax(1).toIntVector();
+        int[] trueLabels = testData.getLabels().argMax(1).toIntVector();
         int[] predictedLabels = model.predict(features);
         int shown = Math.min(10, trueLabels.length);
-        for (int i = 0; i < shown; i++) {
-            String mark = (trueLabels[i] == predictedLabels[i]) ? "OK" : "WRONG";
-            log.info("Image {}: true = {}, predicted = {}  [{}]",
-                    i + 1, trueLabels[i], predictedLabels[i], mark);
-        }
         int correct = 0;
         for (int i = 0; i < shown; i++) {
-            if (trueLabels[i] == predictedLabels[i]) correct++;
+            boolean ok = trueLabels[i] == predictedLabels[i];
+            if (ok) correct++;
+            log.info("Image {}: true = {}, predicted = {}  [{}]", i + 1, trueLabels[i], predictedLabels[i], ok ? "OK" : "WRONG");
         }
         log.info("Local accuracy on these {} examples: {}/{}", shown, correct, shown);
+    }
+
+    private static int predictFromFile(MultiLayerNetwork model, Path path) throws IOException {
+        INDArray input = readImage(path);
+        return model.output(input, false).argMax(1).getInt(0);
+    }
+
+    private static INDArray readImage(Path path) throws IOException {
+        BufferedImage source = ImageIO.read(path.toFile());
+        if (source == null) {
+            throw new IOException("Unsupported or corrupted image: " + path);
+        }
+
+        BufferedImage resized = new BufferedImage(IMAGE_SIZE, IMAGE_SIZE, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = resized.createGraphics();
+        try {
+            g.setColor(Color.WHITE);
+            g.fillRect(0, 0, IMAGE_SIZE, IMAGE_SIZE);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            int w = source.getWidth();
+            int h = source.getHeight();
+            double scale = Math.min((double) IMAGE_SIZE / w, (double) IMAGE_SIZE / h);
+            int newW = Math.max(1, (int) Math.round(w * scale));
+            int newH = Math.max(1, (int) Math.round(h * scale));
+            int offsetX = (IMAGE_SIZE - newW) / 2;
+            int offsetY = (IMAGE_SIZE - newH) / 2;
+            g.drawImage(source, offsetX, offsetY, newW, newH, null);
+        } finally {
+            g.dispose();
+        }
+        int mid = IMAGE_SIZE / 2;
+        int last = IMAGE_SIZE - 1;
+        float border = luminance(resized.getRGB(0, 0)) + luminance(resized.getRGB(last, 0))
+            + luminance(resized.getRGB(0, last)) + luminance(resized.getRGB(last, last))
+            + luminance(resized.getRGB(mid, 0)) + luminance(resized.getRGB(mid, last))
+            + luminance(resized.getRGB(0, mid)) + luminance(resized.getRGB(last, mid));
+        boolean invert = (border / 8f) > 0.5f;
+        float[] pixels = new float[IMAGE_SIZE * IMAGE_SIZE];
+        for (int y = 0; y < IMAGE_SIZE; y++) {
+            for (int x = 0; x < IMAGE_SIZE; x++) {
+                float v = luminance(resized.getRGB(x, y));
+                pixels[y * IMAGE_SIZE + x] = invert ? (1f - v) : v;
+            }
+        }
+        return Nd4j.create(pixels).reshape(1, IMAGE_SIZE * IMAGE_SIZE);
+    }
+
+    private static float luminance(int argb) {
+        int r = (argb >>> 16) & 0xFF;
+        int g = (argb >>> 8) & 0xFF;
+        int b = argb & 0xFF;
+        return (0.299f * r + 0.587f * g + 0.114f * b) / 255f;
     }
 }

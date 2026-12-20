@@ -21,6 +21,7 @@ dependencies {
     implementation(libs.guava)
     implementation("edu.stanford.nlp:stanford-corenlp:4.6.0")
     implementation("edu.stanford.nlp:stanford-corenlp:4.6.0:models")
+    implementation("org.apache.commons:commons-csv:1.10.0")
 }
 
 testing {

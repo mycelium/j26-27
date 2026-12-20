@@ -11,6 +11,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.Scanner;
+import java.util.Locale;
+import java.util.LinkedHashMap;
 
 public class App {
 
@@ -36,12 +39,11 @@ public class App {
             return label;
         }
         public double distanceTo(Point o) {
-            double dx = x - o.x, dy = y - o.y;
-            return Math.sqrt(dx * dx + dy * dy);
+            return Math.hypot(x - o.x, y - o.y);
         }
         @Override
         public String toString() {
-            return String.format("(%.2f; %.2f)%s", x, y, label == null ? "" : " [" + label + "]");
+            return String.format(Locale.ROOT, "(%.2f; %.2f)%s", x, y, label == null ? "" : " [" + label + "]");
         }
     }
 
@@ -56,7 +58,7 @@ public class App {
             this.k = k;
             this.training = new ArrayList<>(training);
         }
-        public String classify(Point query) {
+        public List<Point> nearest(Point query) {
             int kk = Math.min(k, training.size());
             PriorityQueue<Point> heap = new PriorityQueue<>((a, b) -> Double.compare(query.distanceTo(b), query.distanceTo(a)));
             for (Point p : training) {
@@ -67,9 +69,23 @@ public class App {
                     heap.offer(p);
                 }
             }
+            List<Point> result = new ArrayList<>(heap);
+            result.sort(Comparator.comparingDouble(query::distanceTo));
+            return result;
+        }
+        public String classify(Point query) {
+            List<Point> nearest = nearest(query);
             Map<String, Integer> votes = new HashMap<>();
-            for (Point p : heap) votes.merge(p.getLabel(), 1, Integer::sum);
-            return votes.entrySet().stream().max(Comparator.<Map.Entry<String, Integer>>comparingInt(Map.Entry::getValue).thenComparing(Map.Entry::getKey)).map(Map.Entry::getKey).orElseThrow();
+            for (Point p : nearest) {
+                votes.merge(p.getLabel(), 1, Integer::sum);
+            }
+            String winner = nearest.get(0).getLabel();
+            for (Point p : nearest) {
+                if (votes.get(p.getLabel()) > votes.get(winner)) {
+                    winner = p.getLabel();
+                }
+            }
+            return winner;
         }
     }
 
@@ -79,72 +95,106 @@ public class App {
             Color.RED, Color.BLUE, new Color(0, 150, 0),
             Color.ORANGE, Color.MAGENTA, Color.CYAN
         };
-        public static void plot(List<Point> pts, Point query, String label, String outPath) throws IOException {
+        public static void plot(List<Point> pts, Point query, List<Point> neighbors, String predicted, String outPath) throws IOException {
             BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
             Graphics2D g = img.createGraphics();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setColor(Color.WHITE);
             g.fillRect(0, 0, W, H);
-            double minX = Double.POSITIVE_INFINITY, maxX = Double.NEGATIVE_INFINITY;
-            double minY = Double.POSITIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
+            double rawMin = Double.POSITIVE_INFINITY;
+            double rawMax = Double.NEGATIVE_INFINITY;
             for (Point p : pts) {
-                minX = Math.min(minX, p.getX()); maxX = Math.max(maxX, p.getX());
-                minY = Math.min(minY, p.getY()); maxY = Math.max(maxY, p.getY());
+                rawMin = Math.min(rawMin, Math.min(p.getX(), p.getY()));
+                rawMax = Math.max(rawMax, Math.max(p.getX(), p.getY()));
             }
             if (query != null) {
-                minX = Math.min(minX, query.getX()); maxX = Math.max(maxX, query.getX());
-                minY = Math.min(minY, query.getY()); maxY = Math.max(maxY, query.getY());
+                rawMin = Math.min(rawMin, Math.min(query.getX(), query.getY()));
+                rawMax = Math.max(rawMax, Math.max(query.getX(), query.getY()));
             }
-            double padX = Math.max(0.5, (maxX - minX) * 0.1);
-            double padY = Math.max(0.5, (maxY - minY) * 0.1);
-            minX -= padX; maxX += padX; minY -= padY; maxY += padY;
+            double pad = Math.max(0.5, (rawMax - rawMin) * 0.05);
+            double min = Math.floor(rawMin - pad);
+            double max = Math.ceil(rawMax + pad);
+            if (rawMin >= 0 && min < 0) {
+                min = 0;
+            }
+            double range = max - min;
             int pw = W - 2 * M, ph = H - 2 * M;
+            double scale = Math.min(pw, ph) / range;
+            g.setFont(new Font("SansSerif", Font.PLAIN, 12));
+            for (int i = 0; i <= 10; i++) {
+                double val = min + range * i / 10.0;
+                int off = (int) Math.round((val - min) * scale);
+                int gx = M + off;
+                int gy = M + ph - off;
+                g.setColor(new Color(0xE0, 0xE0, 0xE0));
+                g.drawLine(gx, M, gx, M + ph);
+                g.drawLine(M, gy, M + pw, gy);
+                g.setColor(Color.BLACK);
+                String tick = String.format(Locale.ROOT, "%.1f", val);
+                g.drawString(tick, gx - 12, M + ph + 18);
+                g.drawString(tick, M - 38, gy + 4);
+            }
             g.setColor(Color.BLACK);
             g.drawRect(M, M, pw, ph);
-            g.setFont(new Font("SansSerif", Font.PLAIN, 12));
-            g.drawString(String.format("x: %.1f..%.1f", minX, maxX), M, H - M / 3);
-            g.drawString(String.format("y: %.1f..%.1f", minY, maxY), M, M - 12);
-            Map<String, Color> colors = new HashMap<>();
+            Map<String, Color> colors = new LinkedHashMap<>();
             int ci = 0;
             for (Point p : pts) {
                 if (p.getLabel() != null && !colors.containsKey(p.getLabel())) {
                     colors.put(p.getLabel(), PALETTE[ci++ % PALETTE.length]);
                 }
             }
+            int qx = M + (int) Math.round((query.getX() - min) * scale);
+            int qy = M + ph - (int) Math.round((query.getY() - min) * scale);
+            g.setColor(new Color(0x90, 0x90, 0x90));
+            for (Point p : neighbors) {
+                int px = M + (int) Math.round((p.getX() - min) * scale);
+                int py = M + ph - (int) Math.round((p.getY() - min) * scale);
+                g.drawLine(qx, qy, px, py);
+            }
             int r = 6;
             for (Point p : pts) {
-                int sx = M + (int) ((p.getX() - minX) / (maxX - minX) * pw);
-                int sy = M + ph - (int) ((p.getY() - minY) / (maxY - minY) * ph);
+                int sx = M + (int) Math.round((p.getX() - min) * scale);
+                int sy = M + ph - (int) Math.round((p.getY() - min) * scale);
                 g.setColor(colors.getOrDefault(p.getLabel(), Color.GRAY));
                 g.fillOval(sx - r, sy - r, 2 * r, 2 * r);
                 g.setColor(Color.BLACK);
                 g.drawOval(sx - r, sy - r, 2 * r, 2 * r);
             }
-            if (query != null) {
-                int sx = M + (int) ((query.getX() - minX) / (maxX - minX) * pw);
-                int sy = M + ph - (int) ((query.getY() - minY) / (maxY - minY) * ph);
-                int rr = 10;
-                g.setStroke(new BasicStroke(2.5f));
-                g.setColor(Color.BLACK);
-                g.drawOval(sx - rr, sy - rr, 2 * rr, 2 * rr);
-                g.setFont(new Font("SansSerif", Font.BOLD, 13));
-                if (label != null) g.drawString(" -> " + label, sx + rr + 4, sy + 6);
+            g.setStroke(new BasicStroke(1.5f));
+            g.setColor(new Color(0x50, 0x50, 0x50));
+            for (Point p : neighbors) {
+                int sx = M + (int) Math.round((p.getX() - min) * scale);
+                int sy = M + ph - (int) Math.round((p.getY() - min) * scale);
+                g.drawOval(sx - 10, sy - 10, 20, 20);
             }
-            int ly = M + 20;
+            int half = 8;
+            g.setColor(colors.getOrDefault(predicted, Color.GRAY));
+            g.fillRect(qx - half, qy - half, 2 * half, 2 * half);
+            g.setColor(Color.BLACK);
+            g.setStroke(new BasicStroke(3f));
+            g.drawRect(qx - half, qy - half, 2 * half, 2 * half);
+            int lx = M;
             g.setFont(new Font("SansSerif", Font.PLAIN, 14));
             for (Map.Entry<String, Color> e : colors.entrySet()) {
                 g.setColor(e.getValue());
-                g.fillOval(W - M - 130, ly - 12, 12, 12);
+                g.fillOval(lx, 22, 14, 14);
                 g.setColor(Color.BLACK);
-                g.drawString("класс " + e.getKey(), W - M - 110, ly);
-                ly += 22;
+                g.drawOval(lx, 22, 14, 14);
+                g.drawString("класс " + e.getKey(), lx + 20, 35);
+                lx += 110;
             }
+            g.setColor(colors.getOrDefault(predicted, Color.GRAY));
+            g.fillRect(lx, 22, 14, 14);
+            g.setColor(Color.BLACK);
+            g.drawRect(lx, 22, 14, 14);
+            g.drawString("новая точка " + predicted, lx + 20, 35);
             g.dispose();
             ImageIO.write(img, "png", new File(outPath));
         }
     }
 
-    public static void main(String[] args) throws Exception {
+    private static List<Point> buildTrainingData() {
         List<Point> training = new ArrayList<>();
         training.add(new Point(0.8, 1.3, "A"));
         training.add(new Point(2.1, 1.5, "A"));
@@ -161,16 +211,78 @@ public class App {
         training.add(new Point(9.0, 3.0, "C"));
         training.add(new Point(7.5, 3.5, "C"));
         training.add(new Point(8.2, 1.5, "C"));
+        return training;
+    }
+
+    private static double parseCoordinate(String s, String name) {
+        try {
+            double v = Double.parseDouble(s);
+            if (!Double.isFinite(v)) throw new NumberFormatException();
+            return v;
+        } catch (NumberFormatException e) {
+            System.err.println("Некорректная координата " + name + ": " + s);
+            System.exit(1);
+            return 0;
+        }
+    }
+
+    private static int parseK(String s, int size) {
+        try {
+            int k = Integer.parseInt(s);
+            if (k < 1 || k > size) throw new NumberFormatException();
+            return k;
+        } catch (NumberFormatException e) {
+            System.err.println("Некорректное k: " + s + " (допустимо 1.." + size + ")");
+            System.exit(1);
+            return 1;
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        Locale.setDefault(Locale.ROOT);
+        System.setProperty("java.awt.headless", "true");
+        if (args.length == 1 || args.length > 3) {
+            System.err.println("Использование: App <x> <y> [k]");
+            System.err.println("Или запустите без аргументов и введите x y с клавиатуры.");
+            System.exit(1);
+        }
+        List<Point> training = buildTrainingData();
+        double x, y;
         int k = 3;
+        if (args.length >= 2) {
+            x = parseCoordinate(args[0], "x");
+            y = parseCoordinate(args[1], "y");
+            if (args.length == 3) {
+                k = parseK(args[2], training.size());
+            }
+        } else {
+            Scanner sc = new Scanner(System.in);
+            System.out.print("Введите координаты новой точки (x y): ");
+            if (!sc.hasNext()) {
+                System.err.println("Ввод не получен. Используйте: ./gradlew run --args=\"x y\"");
+                System.exit(1);
+            }
+            x = parseCoordinate(sc.next(), "x");
+            if (!sc.hasNext()) {
+                System.err.println("Ожидались два числа: x и y");
+                System.exit(1);
+            }
+            y = parseCoordinate(sc.next(), "y");
+        }
         KnnClassifier knn = new KnnClassifier(k, training);
-        Point query = new Point(2.3, 6.5);
+        Point query = new Point(x, y);
+        List<Point> neighbors = knn.nearest(query);
         String predicted = knn.classify(query);
         System.out.println("Обучающих точек: " + training.size());
         System.out.println("k = " + k);
-        System.out.println("Запрос: " + query);
+        System.out.println("Точка запроса: " + query);
+        System.out.println(k + " ближайших соседей:");
+        for (Point p : neighbors) {
+            System.out.printf(Locale.ROOT, "  %s  расстояние = %.3f%n", p, query.distanceTo(p));
+        }
         System.out.println("Предсказанный класс: " + predicted);
         String path = "knn.png";
-        GraphPlotter.plot(training, query, predicted, path);
-        System.out.println("График сохранён: " + path);
+        GraphPlotter.plot(training, query, neighbors, predicted, path);
+        System.out.println("График сохранён: " + new File(path).getAbsolutePath());
     }
 }
