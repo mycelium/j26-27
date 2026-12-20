@@ -1,0 +1,4 @@
+review,sentiment
+"I loved this movie!<br />The acting was excellent.",positive
+"An awful, boring film. I hated it.",negative
+The film is 90 minutes long.,neutral

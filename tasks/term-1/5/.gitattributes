@@ -10,3 +10,6 @@
 # Binary files should be left untouched
 *.jar           binary
 
+# Apache Commons CSV writes CRLF record separators.
+*.predictions.csv text eol=crlf
+

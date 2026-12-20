@@ -1,0 +1,4 @@
+review,sentiment,prediction
+I loved this movie!<br />The acting was excellent.,positive,positive
+"An awful, boring film. I hated it.",negative,negative
+The film is 90 minutes long.,neutral,neutral
