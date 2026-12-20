@@ -34,18 +34,12 @@ public class App {
             .seed(42)
             .updater(new Adam(0.001))
             .list()
-            .layer(new ConvolutionLayer.Builder(3, 3)
-                .nOut(16).activation(Activation.RELU).build())
-            .layer(new SubsamplingLayer.Builder(PoolingType.MAX)
-                .kernelSize(2, 2).stride(2, 2).build())
-            .layer(new ConvolutionLayer.Builder(3, 3)
-                .nOut(32).activation(Activation.RELU).build())
-            .layer(new SubsamplingLayer.Builder(PoolingType.MAX)
-                .kernelSize(2, 2).stride(2, 2).build())
-            .layer(new DenseLayer.Builder()
-                .nOut(64).activation(Activation.RELU).build())
-            .layer(new OutputLayer.Builder(LossFunctions.LossFunction.MCXENT)
-                .nOut(10).activation(Activation.SOFTMAX).build())
+            .layer(new ConvolutionLayer.Builder(3, 3).nOut(16).activation(Activation.RELU).build())
+            .layer(new SubsamplingLayer.Builder(PoolingType.MAX).kernelSize(2, 2).stride(2, 2).build())
+            .layer(new ConvolutionLayer.Builder(3, 3).nOut(32).activation(Activation.RELU).build())
+            .layer(new SubsamplingLayer.Builder(PoolingType.MAX).kernelSize(2, 2).stride(2, 2).build())
+            .layer(new DenseLayer.Builder().nOut(64).activation(Activation.RELU).build())
+            .layer(new OutputLayer.Builder(LossFunctions.LossFunction.MCXENT).nOut(10).activation(Activation.SOFTMAX).build())
             .setInputType(InputType.convolutionalFlat(28, 28, 1))
             .build();
 
@@ -69,7 +63,6 @@ public class App {
         System.out.printf("Точность на MNIST: %.2f%%%n", evaluation.accuracy() * 100);
     }
 
-    // В MNIST светлая цифра расположена на тёмном фоне.
     public static float[] prepareImage(BufferedImage image) {
         BufferedImage small = new BufferedImage(28, 28, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = small.createGraphics();
