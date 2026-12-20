@@ -7,8 +7,13 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class AppTest {
-    @Test public void appHasAGreeting() {
+
+    @Test
+    public void appClassifiesPoints() {
         App classUnderTest = new App();
-        assertNotNull("app should have a greeting", classUnderTest.getGreeting());
+
+        assertEquals("A", classUnderTest.classify(2.5, 2.5));
+        assertEquals("B", classUnderTest.classify(8.5, 2.5));
+        assertEquals("C", classUnderTest.classify(5.5, 7.5));
     }
 }
