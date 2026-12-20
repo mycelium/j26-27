@@ -2,7 +2,7 @@ import java.util.Arrays;
 import java.util.Random;
 
 public class MatrixMultPar {
-    private static int threadCount = Runtime.getRuntime().availableProcessors();
+    private static int threadCount = 15;
 
     public static double[][] multiplyParallel(double[][] firstMatrix, double[][] secondMatrix) {
         int rows = firstMatrix.length;
@@ -74,17 +74,44 @@ public class MatrixMultPar {
         double[][] a = generateMatrix(size, random);
         double[][] b = generateMatrix(size, random);
 
-        long start = System.nanoTime();
         double[][] expected = multiplyCached(a, b);
-        double single = (System.nanoTime() - start) / 1e6;
+        double single = measure(a, b, expected, false);
+        int cores = Runtime.getRuntime().availableProcessors();
+        int bestThreads = 1;
+        double bestTime = Double.POSITIVE_INFINITY;
 
-        start = System.nanoTime();
-        double[][] result = multiplyParallel(a, b);
-        double parallel = (System.nanoTime() - start) / 1e6;
+        System.out.printf("Size: %d x %d%n", size, size);
+        System.out.println("Logical processors: " + cores);
+        System.out.printf("Sequential: %.2f ms%n", single);
 
-        System.out.printf("Sequenital: %.2f ms%n", single);
-        System.out.printf("Parallel (%d thraeds): %.2f ms%n",
-                Math.min(threadCount, size), parallel);
-        System.out.println("Equal: " + Arrays.deepEquals(expected, result));
+        for (int t = 1; t <= Math.min(cores, size); t++) {
+            threadCount = t;
+            double time = measure(a, b, expected, true);
+            System.out.printf("%d threads: %.2f ms, speedup: %.2fx%n", t, time, single / time);
+
+            if (time < bestTime) {
+                bestTime = time;
+                bestThreads = t;
+            }
+        }
+
+        System.out.printf("Best: %d threads, %.2f ms, speedup: %.2fx%n", bestThreads, bestTime, single / bestTime);
+    }
+
+    private static double measure(double[][] a, double[][] b, double[][] expected, boolean parallel) {
+        double total = 0;
+        for (int run = 0; run < 6; run++) {
+            long start = System.nanoTime();
+            double[][] result = parallel ? multiplyParallel(a, b) : multiplyCached(a, b);
+            long elapsed = System.nanoTime() - start;
+
+            if (!Arrays.deepEquals(expected, result)) {
+                throw new IllegalStateException("Results differ");
+            }
+            if (run > 0) {
+                total += elapsed / 1e6;
+            }
+        }
+        return total / 5;
     }
 }
