@@ -1,5 +1,7 @@
-# Ignore Gradle project-specific cache directory
-.gradle
+.gradle/
+build/
+bin/
+*.class
 
-# Ignore Gradle build output directory
-build
+mnist-model.zip
+mnist-model-1epoch.zip
