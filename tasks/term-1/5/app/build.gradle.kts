@@ -42,3 +42,15 @@ application {
     // Define the main class for the application.
     mainClass = "org.example.App"
 }
+
+dependencies {
+    implementation("edu.stanford.nlp:stanford-corenlp:4.5.8")
+    runtimeOnly("edu.stanford.nlp:stanford-corenlp:4.5.8:models")
+}
+
+tasks.register<JavaExec>("analyze") {
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.example.SentimentAnalysis"
+    maxHeapSize = "3g"
+}
