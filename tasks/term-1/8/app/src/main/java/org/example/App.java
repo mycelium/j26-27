@@ -12,6 +12,7 @@ import org.deeplearning4j.nn.weights.WeightInit;
 import org.nd4j.linalg.activations.Activation;
 import org.nd4j.linalg.learning.config.Adam;
 import org.nd4j.linalg.lossfunctions.LossFunctions;
+import org.nd4j.evaluation.classification.Evaluation;
 
 import java.io.IOException;
 
@@ -40,9 +41,11 @@ public class App {
         MultiLayerNetwork model = createModel();
 
         MnistDataSetIterator train = new MnistDataSetIterator(64, true, 42);
+        MnistDataSetIterator test = new MnistDataSetIterator(64, false, 42);
 
-        System.out.println("Training...");
         model.fit(train, 5);
-        System.out.println("Training completed");
+
+        Evaluation evaluation = model.evaluate(test);
+        System.out.printf("Accuracy: %.4f%n", evaluation.accuracy());
     }
 }
