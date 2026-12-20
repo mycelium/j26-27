@@ -42,3 +42,11 @@ application {
     // Define the main class for the application.
     mainClass = 'org.example.App'
 }
+
+tasks.register('knn', JavaExec) {
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'org.example.KNN'
+    workingDir = rootProject.projectDir
+    systemProperty 'java.awt.headless', 'true'
+}
