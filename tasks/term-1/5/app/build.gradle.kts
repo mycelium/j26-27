@@ -17,8 +17,10 @@ repositories {
 }
 
 dependencies {
-    // This dependency is used by the application.
     implementation(libs.guava)
+    implementation("edu.stanford.nlp:stanford-corenlp:4.5.10")
+    implementation("edu.stanford.nlp:stanford-corenlp:4.5.10:models")
+    implementation("org.apache.commons:commons-csv:1.14.1")
 }
 
 testing {
@@ -41,4 +43,8 @@ java {
 application {
     // Define the main class for the application.
     mainClass = "org.example.App"
+}
+
+tasks.named<JavaExec>("run") {
+    workingDir(rootProject.projectDir)
 }
