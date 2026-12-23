@@ -8,8 +8,10 @@ import org.apache.commons.csv.CSVRecord;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 
 public final class App {
@@ -57,7 +59,7 @@ public final class App {
         System.out.println("Results: " + output);
     }
 
-    private static EvaluationResult processFile(
+    static EvaluationResult processFile(
             Path input,
             Path output,
             int limit,
@@ -68,42 +70,60 @@ public final class App {
                 .setSkipHeaderRecord(true)
                 .get();
 
-        int processed = 0;
-        int correct = 0;
-
-        try (CSVParser parser = CSVParser.parse(input, StandardCharsets.UTF_8, format);
-             BufferedWriter writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8);
-             CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT)) {
-            if (!parser.getHeaderMap().containsKey("review")
-                    || !parser.getHeaderMap().containsKey("sentiment")) {
-                throw new IOException("CSV must contain review and sentiment columns.");
-            }
-
-            printer.printRecord("review", "sentiment", "prediction", "correct");
-            for (CSVRecord record : parser) {
-                if (processed == limit) {
-                    break;
+        Path absoluteOutput = output.toAbsolutePath();
+        Path temporaryOutput = Files.createTempFile(absoluteOutput.getParent(), ".sentiment-", ".tmp");
+        try {
+            EvaluationResult result;
+            try (CSVParser parser = CSVParser.parse(input, StandardCharsets.UTF_8, format)) {
+                if (!parser.getHeaderMap().containsKey("review")
+                        || !parser.getHeaderMap().containsKey("sentiment")) {
+                    throw new IOException("CSV must contain review and sentiment columns.");
                 }
 
-                String review = record.get("review");
-                SentimentAnalyzer.Sentiment actual = parseSentiment(record.get("sentiment"));
-                SentimentAnalyzer.Sentiment prediction = analyzer.classify(review);
-                boolean isCorrect = actual == prediction;
+                int processed = 0;
+                int correct = 0;
+                try (BufferedWriter writer = Files.newBufferedWriter(temporaryOutput, StandardCharsets.UTF_8);
+                     CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT)) {
+                    printer.printRecord("review", "sentiment", "prediction", "correct");
+                    for (CSVRecord record : parser) {
+                        if (processed == limit) {
+                            break;
+                        }
 
-                printer.printRecord(
-                        review,
-                        actual.name().toLowerCase(Locale.ROOT),
-                        prediction.name().toLowerCase(Locale.ROOT),
-                        isCorrect
+                        String review = record.get("review");
+                        SentimentAnalyzer.Sentiment actual = parseSentiment(record.get("sentiment"));
+                        SentimentAnalyzer.Sentiment prediction = analyzer.classify(review);
+                        boolean isCorrect = actual == prediction;
+
+                        printer.printRecord(
+                                review,
+                                actual.name().toLowerCase(Locale.ROOT),
+                                prediction.name().toLowerCase(Locale.ROOT),
+                                isCorrect
+                        );
+                        processed++;
+                        if (isCorrect) {
+                            correct++;
+                        }
+                    }
+                }
+                result = new EvaluationResult(processed, correct);
+            }
+
+            try {
+                Files.move(
+                        temporaryOutput,
+                        absoluteOutput,
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING
                 );
-                processed++;
-                if (isCorrect) {
-                    correct++;
-                }
+            } catch (AtomicMoveNotSupportedException exception) {
+                Files.move(temporaryOutput, absoluteOutput, StandardCopyOption.REPLACE_EXISTING);
             }
+            return result;
+        } finally {
+            Files.deleteIfExists(temporaryOutput);
         }
-
-        return new EvaluationResult(processed, correct);
     }
 
     static void validateDistinctPaths(Path input, Path output) throws IOException {
