@@ -12,16 +12,16 @@ import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 
-import java.io.FileReader;
+import java.io.IOException;
 import java.io.Reader;
-import java.nio.file.Paths;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Properties;
-import java.util.HashSet;
-import java.util.Random;
-import java.util.Set;
 
 public class App {
-    private StanfordCoreNLP pipeline;
+    private static final int DEFAULT_LIMIT = 20;
+    private final StanfordCoreNLP pipeline;
 
     public App() {
         Properties props = new Properties();
@@ -29,17 +29,31 @@ public class App {
         this.pipeline = new StanfordCoreNLP(props);
     }
 
+    private String cleanText(String text) {
+        if (text == null) {
+            return "";
+        }
+        return text
+                .replaceAll("<[^>]*>", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
     public String analyzeSentiment(String text) {
-        if (text == null || text.trim().isEmpty()) {
+        String cleaned = cleanText(text);
+        if (cleaned.isEmpty()) {
             return "neutral";
         }
 
-        Annotation annotation = pipeline.process(text);
+        Annotation annotation = pipeline.process(cleaned);
         int sentimentScore = 0;
 
         for (CoreMap sentence : annotation.get(CoreAnnotations.SentencesAnnotation.class)) {
             String sentiment = sentence.get(SentimentCoreAnnotations.SentimentClass.class);
-            
+            if (sentiment == null) {
+                continue;
+            }
+
             switch (sentiment) {
                 case "Very negative":
                     sentimentScore -= 2;
@@ -67,51 +81,122 @@ public class App {
             return "neutral";
         }
     }
+
     public static void main(String[] args) {
+        if (args.length < 1) {
+            System.out.println("Usage: ./gradlew run --args=\"'IMDB Dataset.csv' [limit]\"");
+            System.out.println("  limit - количество отзывов для обработки (по умолчанию " + DEFAULT_LIMIT + ")");
+            return;
+        }
+
+        Path csvPath = Path.of(args[0]);
+        if (!Files.exists(csvPath) || !Files.isRegularFile(csvPath)) {
+            System.err.println("ERROR: File not found: " + csvPath.toAbsolutePath());
+            return;
+        }
+
+        int limit = DEFAULT_LIMIT;
+        if (args.length >= 2) {
+            try {
+                limit = Integer.parseInt(args[1]);
+                if (limit <= 0) {
+                    System.err.println("ERROR: limit must be a positive integer.");
+                    return;
+                }
+            } catch (NumberFormatException e) {
+                System.err.println("ERROR: invalid limit value: " + args[1]);
+                return;
+            }
+        }
+
         System.out.println("Initializing NLP models (this may take a while)...");
         App app = new App();
-        
-        String csvFilePath = "IMDB Dataset.csv"; 
-        
+        System.out.println("Pipeline ready.\n");
+
         CSVFormat csvFormat = CSVFormat.DEFAULT.builder()
                 .setHeader()
                 .setSkipHeaderRecord(true)
                 .build();
-        
-        try (Reader reader = new FileReader(Paths.get(csvFilePath).toFile());
-             CSVParser csvParser = new CSVParser(reader, csvFormat)) {
-            
-            Random random = new Random();
-            Set<Integer> targetIndices = new HashSet<>();
-            while (targetIndices.size() < 5) {
-                targetIndices.add(random.nextInt(50000));
-            }
-            
-            int currentIndex = 0;
-            int processedCount = 0;
-            
-            for (CSVRecord csvRecord : csvParser) {
-                if (targetIndices.contains(currentIndex)) {
-                    String review = csvRecord.get("review");
-                    String actualSentiment = csvRecord.get("sentiment");
-                    
-                    String cleanReview = review.replaceAll("<[^>]*>", " ");
-                    String predictedSentiment = app.analyzeSentiment(cleanReview);
-                    
-                    System.out.println("Review #" + currentIndex);
-                    System.out.println("Actual: " + actualSentiment + " | NLP Prediction: " + predictedSentiment);
-                    System.out.println();
 
-                    processedCount++;
-                    
-                    if (processedCount >= 5) {
+        int processedCount = 0;
+        int labeledCount = 0;
+        int correctCount = 0;
+        int positiveCount = 0;
+        int negativeCount = 0;
+        int neutralCount = 0;
+
+        try (Reader reader = Files.newBufferedReader(csvPath, StandardCharsets.UTF_8);
+             CSVParser csvParser = new CSVParser(reader, csvFormat)) {
+
+            for (CSVRecord csvRecord : csvParser) {
+                if (processedCount >= limit) {
+                    break;
+                }
+                if (csvRecord.size() < 1) {
+                    continue;
+                }
+
+                String review = csvRecord.get(0);
+                String actualSentiment = csvRecord.size() >= 2
+                        ? csvRecord.get(1).trim().toLowerCase()
+                        : null;
+
+                String cleanReview = app.cleanText(review);
+                if (cleanReview.isEmpty()) {
+                    continue;
+                }
+
+                String predictedSentiment = app.analyzeSentiment(cleanReview);
+                processedCount++;
+
+                switch (predictedSentiment) {
+                    case "positive":
+                        positiveCount++;
                         break;
+                    case "negative":
+                        negativeCount++;
+                        break;
+                    default:
+                        neutralCount++;
+                        break;
+                }
+
+                if (actualSentiment != null && !actualSentiment.isEmpty()) {
+                    labeledCount++;
+                    if (predictedSentiment.equals(actualSentiment)) {
+                        correctCount++;
                     }
                 }
-                currentIndex++;
+
+                String shortReview = cleanReview.length() > 110
+                        ? cleanReview.substring(0, 107) + "..."
+                        : cleanReview;
+
+                System.out.printf("%3d. [%s]%n", processedCount, shortReview);
+                if (actualSentiment != null && !actualSentiment.isEmpty()) {
+                    System.out.printf("     Actual: %-8s | NLP Prediction: %s%n%n",
+                            actualSentiment, predictedSentiment);
+                } else {
+                    System.out.printf("     NLP Prediction: %s%n%n", predictedSentiment);
+                }
             }
-        } catch (Exception e) {
-            System.err.println("ERROR: " + e.getMessage());
+        } catch (IOException e) {
+            System.err.println("ERROR reading CSV: " + e.getMessage());
+            return;
+        }
+
+        if (processedCount == 0) {
+            System.out.println("No reviews found in file: " + csvPath);
+            return;
+        }
+
+        System.out.println("SUMMARY:");
+        System.out.printf("Processed : %d%n", processedCount);
+        System.out.printf("Positive  : %d%n", positiveCount);
+        System.out.printf("Negative  : %d%n", negativeCount);
+        System.out.printf("Neutral   : %d%n", neutralCount);
+        if (labeledCount > 0) {
+            System.out.printf("Accuracy  : %.1f%%%n", 100.0 * correctCount / labeledCount);
         }
     }
 }
